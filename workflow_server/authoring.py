@@ -7,7 +7,7 @@ from .graph import SKILL, Agent, close_to, condition, entry, is_agent, node_kind
 from .library import Author, Library, Row
 from .roles import Role, Rule, Rules, TextEnum, ValueType, roles
 from .scope import plain
-from .search import Finder, Item, words
+from .search import Finder, Item
 from .standalone import RunRecord, RunStatus, Spec
 from .steps import steps
 from .tools import Card, tool_inputs
@@ -154,6 +154,7 @@ def entry_card(library: Library, row: Row, here: Here) -> Reply:
     except (KeyError, ValueError) as problem:
         card.update(can_run=False, tests=say(problem))
         return card
+    card["servers"] = needed_servers(needs, outside)
     card["deterministic"] = not agents
     if agents:
         card["agents"] = agents
@@ -167,6 +168,16 @@ def entry_card(library: Library, row: Row, here: Here) -> Reply:
     if row["author"] != Author.SHIPPED:
         card["note"] = f"written by {row['author']}; {card['tests']}"
     return card
+
+
+def needed_servers(needs: set[str], outside: set[str]) -> list[str]:
+    """The servers a workflow needs connected: "microscope" for its roles, and the server of each tool node."""
+    return sorted({tool.split(".", 1)[0] for tool in outside} | ({"microscope"} if needs else set()))
+
+
+def ready_first(card: Reply) -> tuple[int, int, str]:
+    """Sort key: workflows that can run now first, then by how many servers they need."""
+    return ({True: 0, None: 1, False: 2}[card["can_run"]], len(card.get("servers") or ()), card["name"])
 
 
 def show_item(library: Library, item: Item, here: Here) -> Reply:
@@ -186,7 +197,8 @@ def find(library: Library, finder: Finder, query: str = "", kind: str = "", limi
     everything = [item for item in items(library) if kind in ("", item["kind"])]
     query = str(query or "").strip()
     if not query:
-        reply = {"ok": True, "workflows": [entry_card(library, item["row"], here) for item in everything if item["kind"] == FoundKind.WORKFLOW]}
+        cards = [entry_card(library, item["row"], here) for item in everything if item["kind"] == FoundKind.WORKFLOW]
+        reply = {"ok": True, "workflows": sorted(cards, key=ready_first)}
         for word in (FoundKind.AGENT, FoundKind.ROLE, FoundKind.STEP):
             reply[f"{word}s"] = {item["name"]: item["about"] for item in everything if item["kind"] == word}
         listed = {}

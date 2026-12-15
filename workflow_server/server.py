@@ -257,7 +257,8 @@ def make_server(library: Library, settings: Settings | None = None, open_scope: 
         """Search everything this library can use, by meaning: whole workflows, agents, microscope roles, calculation steps and the tools of connected servers.
         Call this first for every task, with the task in plain words. If a workflow fits, start it with run_workflow.
         To build a workflow, call it again with exact names, for example "optics.focus contrast", to get their inputs, units and outputs.
-        kind keeps one of: workflow, agent, role, step, tool. An empty query lists all names."""
+        kind keeps one of: workflow, agent, role, step, tool. An empty query lists all names, with the workflows that can run now first.
+        Each workflow card names the servers it needs: "microscope" for its roles, and the server of each tool node."""
         found = authoring.find(library, finder, query, kind, max(1, min(int(limit), 30)), runner.here())
         return {**found, "microscope": runner.problem} if runner.problem else found
 

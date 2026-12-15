@@ -5,7 +5,6 @@ import numpy as np
 import pytest
 from scipy import ndimage
 
-from workflow_server.graph import Workflow
 from workflow_server.library import Library
 from workflow_server.scope import Scope
 from workflow_server.steps import steps

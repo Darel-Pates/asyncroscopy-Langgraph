@@ -133,7 +133,23 @@ def test_finding_says_what_can_run(library, sweep):
     assert authoring.find(library, by_words(library), "focus", "workflow", here={**here, "roles": set(roles)})["workflows"][0]["can_run"] is True
     listed = authoring.find(library, None)["workflows"][0]
     assert listed["can_run"] is None and listed["deterministic"] is True
+    assert found["servers"] == ["microscope"]
     assert "nothing matches" in authoring.find(library, by_words(library), "spectrum", "workflow")["problems"][0]
+
+
+def test_listing_puts_what_can_run_first_and_names_the_servers(library, sweep):
+    tooled = {"name": "contrast_then_tool", "description": "Take an image, then hand it to another server's tool.",
+              "nodes": {"look": {"act": "acquire.image"}, "fix": {"tool": "pytemlib.adjust_contrast", "with": {"image": "look.image"}}},
+              "edges": [["start", "look"], ["look", "fix"], ["fix", "end"]], "outputs": {}}
+    library.save_tools("pytemlib", {"pytemlib.adjust_contrast": {"name": "pytemlib.adjust_contrast", "server": "pytemlib", "tool": "adjust_contrast",
+                                                                  "description": "Adjust contrast.", "role": "", "inputs": {"properties": {"image": {}}}}})
+    authoring.manage(library, "create", "", sweep)
+    authoring.manage(library, "create", "", tooled)
+    here = {"roles": set(roles), "tools": set(), "model": False}
+    listed = {card["name"]: card for card in authoring.find(library, None, here=here)["workflows"]}
+    assert listed["contrast_then_tool"]["servers"] == ["microscope", "pytemlib"] and listed["contrast_then_tool"]["can_run"] is False
+    order = [card["name"] for card in authoring.find(library, None, here=here)["workflows"]]
+    assert order.index("contrast_sweep") < order.index("contrast_then_tool")
     assert "no kind" in authoring.find(library, None, "x", "skill")["problems"][0]
 
 
