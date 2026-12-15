@@ -43,7 +43,7 @@ class ScriptWindow(QMainWindow):
         self.printed.connect(self.show_output)
         self.ended.connect(self.show_end)
         self.build()
-        self.load(config_path or script.DEFAULT_CONFIG)
+        self.load(config_path or script.CONFIG)
 
     def build(self):
         self.setWindowTitle(self.script.TITLE)

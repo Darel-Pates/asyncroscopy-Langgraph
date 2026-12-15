@@ -24,7 +24,7 @@ The second line adds the workflow server window. The third adds what the noteboo
 
 ## Configure
 
-A YAML file names the servers to connect to, which one is the microscope, and the models. `configs/default.yaml` is an example:
+A YAML file names the servers to connect to, which one is the microscope, and the models. `configs/autoscript.yaml` is an example:
 
 ```yaml
 mcp: {name: workflow_server, http_host: 127.0.0.1, http_port: 8006}
@@ -50,7 +50,7 @@ search: {model: nomic-embed-text}
 Start the microscope first, from its own repository: the EDMORE twin (`python -m tem_twin3` in EDMORE's `vendor/talos-twin`, AutoScript on port 7524), a real instrument, or asyncroscopy's MCP server. This repository does not start them. Then:
 
 ```
-python startup_scripts/start_server.py --yaml configs/default.yaml
+python startup_scripts/start_server.py --yaml configs/autoscript.yaml
 ```
 
 It starts the workflow MCP server at `http://127.0.0.1:8006/mcp`. `startup_guis/server_window.py` does the same in a window: it edits the config, starts and stops the server, and shows the connected servers and their roles.
@@ -72,7 +72,7 @@ Angstrom also calls `set_connected_servers` with the servers that are connected 
 ```python
 from workflow_server import Connected, Library, Model, read_settings
 
-settings = read_settings("configs/default.yaml")
+settings = read_settings("configs/autoscript.yaml")
 library = Library()
 scope = Connected(settings, library)
 record = library.workflow("tem_autofocus").run(scope)
@@ -82,9 +82,9 @@ scope.close()
 ```
 
 ```
-workflow_server --config configs/default.yaml find bring the image into focus
-workflow_server --config configs/default.yaml run tem_autofocus
-workflow_server --config configs/default.yaml serve
+workflow_server --config configs/autoscript.yaml find bring the image into focus
+workflow_server --config configs/autoscript.yaml run tem_autofocus
+workflow_server --config configs/autoscript.yaml serve
 ```
 
 The database is `~/.workflow_server/workflows.db`, or `WORKFLOW_SERVER_DB`. It keeps every version of every workflow, every run, and the fixes that worked.

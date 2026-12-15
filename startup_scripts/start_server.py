@@ -12,7 +12,7 @@ from startup_scripts.processes import Program, launcher_main, say
 
 TITLE = "Workflow server"
 LAUNCHER = "startup_scripts/start_server.py"
-DEFAULT_CONFIG = configs / "default.yaml"
+CONFIG = configs / "autoscript.yaml"
 SETTINGS = [
     Setting("mcp.name", label="Server name"),
     Setting("mcp.http_host", label="HTTP host", help="127.0.0.1 keeps the server on this computer"),
