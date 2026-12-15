@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable
 from urllib.parse import urlsplit
 
-from .mcp_client import Link, content, pictures, refused, shown
+from .call_mcp_server import Link, content, pictures, refused, shown
 from .mcp_scope import McpScope
 from .roles import ScopeError, TextEnum, roles
 from .scope import Scope, Values, connect

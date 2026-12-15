@@ -4,7 +4,7 @@ A skill file has SKILL and run(microscope, **params). Inside run it may use Auto
 numpy, scipy and scikit-image (MLM3_Challenges/skill_factory/README.md, commit 7043f1d). So the file is put
 together, in a fixed order, from:
 
-1. The source of roles, expressions, steps, scope (no MCP) and runner, copied unchanged
+1. The source of roles, expressions, steps, scope (no MCP) and walk_workflow, copied unchanged
    except that relative imports and the functions in DROPPED are left out.
 2. The JSON of the workflow and of every workflow inside it.
 3. The task's conversion functions from challenge.py, SKILL, and run().
@@ -30,7 +30,7 @@ from .graph import Agent, Entry
 from .library import Library
 
 PACKAGE = Path(__file__).parent
-MODULES = ("roles", "expressions", "steps", "scope", "runner")
+MODULES = ("roles", "expressions", "steps", "scope", "walk_workflow")
 DROPPED = {"scope": {"connect"}}
 ALLOWED_IMPORTS = {"ast", "dataclasses", "enum", "importlib", "json", "math", "operator", "threading", "time", "typing", "uuid",
                    "numpy", "scipy", "skimage"}

@@ -13,7 +13,7 @@ import numpy as np
 import tifffile
 from fastmcp import FastMCP
 
-from .mcp_client import Link
+from .call_mcp_server import Link
 from .roles import ScopeError, roles
 from .scope import Backend, Scope, Values
 from .settings import is_loopback

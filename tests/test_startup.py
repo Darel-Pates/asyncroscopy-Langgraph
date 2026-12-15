@@ -13,7 +13,7 @@ import yaml
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from startup_scripts import config_schema, start_server
-from startup_scripts.processes import answers, clean_up, identity, own_group, stop_tree
+from startup_scripts.start_and_stop_processes import answers, clean_up, identity, own_group, stop_tree
 
 
 def workflow_config(folder, port, **more):
@@ -118,7 +118,7 @@ def pump(qt, done):
 
 
 def test_mcp_window_edits_the_connected_servers(qt):
-    from startup_guis.server_window import ServerWindow
+    from startup_guis.start_server_window import ServerWindow
     window = ServerWindow()
     assert window.validity.text() == "Config is valid"
     window.add_row("second_twin")
@@ -141,7 +141,7 @@ def test_mcp_window_edits_the_connected_servers(qt):
 
 
 def test_window_starts_the_server_and_closing_it_stops_it(qt, tmp_path):
-    from startup_guis.server_window import ServerWindow
+    from startup_guis.start_server_window import ServerWindow
     window = ServerWindow(workflow_config(tmp_path, 7650))
     window.start()
     pump(qt, lambda: window.badge.text() == "running")

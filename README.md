@@ -53,7 +53,7 @@ Start the microscope first, from its own repository: the EDMORE twin (`python -m
 python startup_scripts/start_server.py --yaml configs/autoscript.yaml
 ```
 
-It starts the workflow MCP server at `http://127.0.0.1:8006/mcp`. `startup_guis/server_window.py` does the same in a window: it edits the config, starts and stops the server, and shows the connected servers and their roles.
+It starts the workflow MCP server at `http://127.0.0.1:8006/mcp`. `startup_guis/start_server_window.py` does the same in a window: it edits the config, starts and stops the server, and shows the connected servers and their roles.
 
 ## Use it from the GUI
 
@@ -110,7 +110,7 @@ workflow_server export skills
 python -m mlm3.skills skills --seeds 5
 ```
 
-The second line is the organisers' scorer; run it in their repository. Each file holds the workflow's JSON, the library's roles, expressions and steps, the direct AutoScript scope and `runner.Runner`, which runs a workflow without LangGraph. The files are copied together in a fixed order, and nothing in them is written by a model. `skills/export.json` lists the hash of each file and of each source.
+The second line is the organisers' scorer; run it in their repository. Each file holds the workflow's JSON, the library's roles, expressions and steps, the direct AutoScript scope and `walk_workflow.Runner`, which runs a workflow without LangGraph. The files are copied together in a fixed order, and nothing in them is written by a model. `skills/export.json` lists the hash of each file and of each source.
 
 - Agents and tools of other servers are refused, because a skill file runs alone.
 - Only a microscope whose server calls itself a twin is accepted.
@@ -145,4 +145,4 @@ Tests that need a simulator are skipped, and say so, until you give an address:
 - `WORKFLOW_SERVER_TWIN`: the AutoScript address of an EDMORE twin, such as `127.0.0.1:7524`.
 - `WORKFLOW_SERVER_TEST_EDMORE`: the MCP address and the AutoScript address of an EDMORE twin, separated by a comma.
 
-`benchmarks/score.py` scores workflows with the organisers' scorer for hackathon challenge 3.13. `benchmarks/write_with_model.py` lets a model (Ollama, or an OpenAI-compatible API with `--url` and `--key-env`) write and run workflows from the requests in `benchmarks/requests*.json`. Results are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
+`benchmarks/score_before_export.py` scores workflows with the organisers' scorer for hackathon challenge 3.13. `benchmarks/write_workflows_with_model.py` lets a model (Ollama, or an OpenAI-compatible API with `--url` and `--key-env`) write and run workflows from the requests in `benchmarks/requests*.json`. Results are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).

@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from workflow_server.settings import read_settings
 from startup_scripts.config_schema import Column, Rows, Setting, configs
-from startup_scripts.processes import Program, launcher_main, say
+from startup_scripts.start_and_stop_processes import Program, launcher_main, say
 
 TITLE = "Workflow server"
 LAUNCHER = "startup_scripts/start_server.py"

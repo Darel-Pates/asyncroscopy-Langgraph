@@ -6,7 +6,7 @@ workflow_server/roles.py: feb9851ab68b9266d36f639ce119b932ed7edd6221bf1d50f25fe9
 workflow_server/expressions.py: 2656874c3062df6ce4aa11baa1cc1510f70edb8d29cc48d45288480f7f1c00e2
 workflow_server/steps.py: 3f609724ae532a8425fa9d0561ddfa2dc5d9da4f57a40098e277f955ab0c290f
 workflow_server/scope.py: bca60ee66e3d6e405c740734b86486f8d86995f0a492181935755608f5a488fd
-workflow_server/runner.py: 890de02c903760d0878f058fdecb04eeb17533d584c853f3bdf90ba2be4a06ad
+workflow_server/walk_workflow.py: 890de02c903760d0878f058fdecb04eeb17533d584c853f3bdf90ba2be4a06ad
 workflow_server/challenge.py: 0227cbe3dd2a32cb4e16c588cbfefb1d7431de3db8e592847fa4ac71b57d0b37
 """
 
@@ -1277,7 +1277,7 @@ def plain(value: Any, limit: int | None = 40) -> Any:
         return str(value)
 
 
-# ---- workflow_server/runner.py ----
+# ---- workflow_server/walk_workflow.py ----
 
 Spec = dict[str, Any]
 

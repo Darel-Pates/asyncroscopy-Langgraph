@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, 
                                QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from startup_scripts.config_schema import configs, from_text, get_path, project, read_yaml, set_path, to_text, working, write_yaml, yaml_text
-from startup_scripts.processes import environment, own_group, stop_tree
+from startup_scripts.start_and_stop_processes import environment, own_group, stop_tree
 
 style = """
 QPushButton { padding: 6px 14px; }

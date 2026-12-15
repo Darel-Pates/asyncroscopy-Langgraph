@@ -8,7 +8,7 @@ from .library import Author, Library, Row
 from .roles import Role, Rule, Rules, TextEnum, ValueType, roles
 from .scope import plain
 from .search import Finder, Item
-from .runner import RunRecord, RunStatus, Spec
+from .walk_workflow import RunRecord, RunStatus, Spec
 from .steps import steps
 from .tools import Card, tool_inputs
 
