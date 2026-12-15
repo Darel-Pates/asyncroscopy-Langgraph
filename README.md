@@ -149,6 +149,8 @@ The folder has `scorer_output.json`, `skill.py`, `provenance.json`, `README.md` 
 
 Choose the model in the first code cell. Set `TWIN_AUTOSCRIPT` (default `127.0.0.1:7524`) and `MLM3_CHALLENGES` (default `../../MLM3_Challenges`) before you start Jupyter, or edit the same cell.
 
+Each task also has an MCP notebook, such as `01_tem_autofocus_mcp`. It runs the task's shipped workflow unchanged on each server in its list: AutoScript direct, EDMORE MCP and asyncroscopy MCP. It is not scored. It shows that a workflow does not depend on how the microscope is reached. A server that lacks a role the workflow needs is named with the missing roles, and the workflow does not start there.
+
 ## Safety
 
 Workflows written by agents run on the microscope without a separate approval here. An instrument's own server still applies its approvals and limits. The server has no login and listens on this computer only. A workflow checks its settings after it sets them, has a limit on every loop and on its time, and puts back the settings listed under `restore`, also after an error or a stop.
