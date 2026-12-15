@@ -206,7 +206,8 @@ class Library:
         if not problem.strip() or not fix.strip():
             raise ValueError("a lesson needs a problem and the fix that a run confirmed")
         with self.lock, self.db:
-            self.db.execute("insert into lessons(workflow, problem, fix, created) values(?,?,?,?)", (workflow, problem, fix, time.time()))
+            if not self.db.execute("select 1 from lessons where workflow=? and problem=? and fix=?", (workflow, problem, fix)).fetchone():
+                self.db.execute("insert into lessons(workflow, problem, fix, created) values(?,?,?,?)", (workflow, problem, fix, time.time()))
 
     def lessons(self, workflow: str = "", text: str = "") -> list[Row]:
 

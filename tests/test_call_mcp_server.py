@@ -36,3 +36,16 @@ def test_an_sse_server_at_mcp_is_reached_over_sse():
         assert link.call("thickness", {"ratio": 0.2}) == 0.4
     finally:
         link.close()
+
+
+def test_a_closed_port_is_not_tried_again_over_sse():
+    import pytest
+
+    from workflow_server.roles import ScopeError
+    with socket.create_server(("127.0.0.1", 0)) as plug:
+        port = plug.getsockname()[1]
+    started = time.monotonic()
+    with pytest.raises(ScopeError):
+        Link(f"http://127.0.0.1:{port}/mcp", timeout=20)
+    one_try = time.monotonic() - started
+    assert one_try < 4.0, one_try

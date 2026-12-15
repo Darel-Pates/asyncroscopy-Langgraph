@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -33,6 +34,18 @@ Offer = tuple[str, Rules, Callable[[Names], Names]]
 
 class GaveUp(ScopeError):
     pass
+
+
+class BadArgs(ScopeError):
+    """The model's inputs for a tool were refused before the tool ran."""
+
+
+def arguments(call: Call) -> dict[str, Any]:
+    args = call["args"]
+    try:
+        return json.loads(args or "{}") if isinstance(args, str) else args or {}
+    except json.JSONDecodeError as problem:
+        raise BadArgs(f"the arguments are not JSON: {problem}") from None
 
 
 def picture(image: np.ndarray) -> str:
@@ -88,12 +101,18 @@ class Model:
                 raise ScopeError(f"the model {name} at {self.settings.url} did not answer: {str(problem) or type(problem).__name__}") from problem
 
     def chat(self, name: str, messages: list[Message], tools: list[dict[str, Any]], limit: float) -> tuple[str, list[Call]]:
-        """One turn: the model's text and its tool calls, from Ollama's own API or from an OpenAI-compatible /v1 API.
-        With training_data set, the turn is also saved as a fine-tuning example."""
-        text, calls = (self._native if self.native else self._open)(name, messages, tools, limit)
-        if self.log:
-            self.log.save(name, messages, tools, text, calls)
-        return text, calls
+        """One turn: the model's text and its tool calls, from Ollama's own API or from an OpenAI-compatible /v1 API."""
+        return (self._native if self.native else self._open)(name, messages, tools, limit)
+
+    def keep(self, name: str, messages: list[Message], tools: list[dict[str, Any]], outcome: dict[str, Any]) -> str:
+        """Save a finished conversation as training data when training_data is set. A failed write never fails the run."""
+        if not self.log:
+            return ""
+        try:
+            return self.log.save(name, messages, tools, outcome)
+        except Exception as problem:
+            print(f"training data not saved to {self.log.path}: {problem}", file=sys.stderr)
+            return ""
 
     def _post(self, path: str, body: dict[str, Any], limit: float) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {self.secret}"} if self.secret else {}
@@ -150,15 +169,26 @@ def images_in(value: Any) -> list[np.ndarray]:
 
 
 def attempt(job: "Job", agent: "Agent", offered: dict[str, Offer], call: Call, turn: int) -> Names:
-    args = call["args"]
-    args = json.loads(args or "{}") if isinstance(args, str) else args or {}
+    args = arguments(call)
     if call["name"] == "give_up":
         raise GaveUp(str(args.get("reason") or "no reason given"))
     if call["name"] not in offered:
         raise ValueError(f"there is no tool {call['name']}; tools: {', '.join([*offered, 'answer', 'give_up'])}")
     _, takes, work = offered[call["name"]]
     label = "/".join([*job.path, call["name"]])
-    return job.logged({"node": label, "visit": turn + 1, "given": plain(args)}, lambda entry: work(check_args(call["name"], args, takes)))
+    def checked_then_run(entry: dict[str, Any]) -> Names:
+        try:
+            checked = check_args(call["name"], args, takes)
+        except (ScopeError, ValueError) as problem:
+            raise BadArgs(str(problem)) from problem
+        return work(checked)
+
+    try:
+        return job.logged({"node": label, "visit": turn + 1, "given": plain(args)}, checked_then_run)
+    except ScopeError as problem:
+        if isinstance(problem.__cause__, BadArgs):
+            raise BadArgs(str(problem)) from problem
+        raise
 
 
 def converse(job: "Job", agent: "Agent", inputs: Names) -> Names:
@@ -174,30 +204,42 @@ def converse(job: "Job", agent: "Agent", inputs: Names) -> Names:
                 {"role": "user", "content": f"{agent.spec['description']}\n\nInputs: {json.dumps(plain(inputs), ensure_ascii=False)}",
                  "images": [picture(image) for image in images_in(inputs)]}]
     turns = agent.spec.get("max_turns") or job.model.settings.max_turns
-    corrections = Corrections()
-    for turn in range(turns):
-        text, calls = job.model.ask(name, messages, functions, job)
-        messages.append({"role": "assistant", "content": text, "calls": calls})
-        if not calls:
-            messages.append({"role": "user", "content": "Call a tool. Call answer when the task is done, or give_up when it cannot be done."})
-        for call in calls:
-            job.left()
-            seen = []
-            try:
-                if call["name"] == "answer":
-                    given = json.loads(call["args"] or "{}") if isinstance(call["args"], str) else call["args"] or {}
-                    return check_args("answer", given, agent.answer)
-                got = attempt(job, agent, offered, call, turn)
-                seen, said = images_in(got)[:4], json.dumps(plain(got), ensure_ascii=False)
-                lesson = corrections.worked(call["name"], call["args"])
-                if lesson:
-                    agent.book.add_lesson(agent.name, *lesson)
-            except (Stopped, GaveUp):
-                raise
-            except (ScopeError, ValueError) as problem:
-                corrections.refused_call(call["name"], call["args"], problem)
-                said = f"error: {problem}"
-            messages.append({"role": "tool", "tool": call["name"], "id": call["id"], "content": said[:longest_reply]})
-            if seen:
-                messages.append({"role": "user", "content": f"The picture from {call['name']}.", "images": [picture(image) for image in seen]})
-    raise ScopeError(f"the agent {agent.name} gave no answer in {turns} turns")
+    corrections, outcome = Corrections(), {"agent": agent.name, "status": "failed"}
+    try:
+        for turn in range(turns):
+            text, calls = job.model.ask(name, messages, functions, job)
+            messages.append({"role": "assistant", "content": text, "calls": calls})
+            if not calls:
+                messages.append({"role": "user", "content": "Call a tool. Call answer when the task is done, or give_up when it cannot be done."})
+            pictures = []
+            for call in calls:
+                job.left()
+                try:
+                    if call["name"] == "answer":
+                        answer = check_args("answer", arguments(call), agent.answer)
+                        outcome.update(status="answered", answer=plain(answer))
+                        return answer
+                    got = attempt(job, agent, offered, call, turn)
+                    pictures += [(call["name"], image) for image in images_in(got)[:4]]
+                    said = json.dumps(plain(got), ensure_ascii=False)
+                    lesson = corrections.worked(call["name"], arguments(call))
+                    if lesson:
+                        agent.book.add_lesson(agent.name, *lesson)
+                except (Stopped, GaveUp):
+                    raise
+                except BadArgs as problem:
+                    corrections.refused_call(call["name"], call["args"], problem)
+                    said = f"error: {problem}"
+                except (ScopeError, ValueError) as problem:
+                    said = f"error: {problem}"
+                messages.append({"role": "tool", "tool": call["name"], "id": call["id"], "content": said[:longest_reply]})
+            for tool, image in pictures:  # after every tool reply, so the replies follow the assistant message directly
+                messages.append({"role": "user", "content": f"The picture from {tool}.", "images": [picture(image)]})
+        raise ScopeError(f"the agent {agent.name} gave no answer in {turns} turns")
+    except (Stopped, GaveUp, ScopeError, ValueError) as problem:
+        outcome.update(status={Stopped: "stopped", GaveUp: "gave_up"}.get(type(problem), "failed"), error=str(problem))
+        raise
+    finally:
+        keep = getattr(job.model, "keep", None)
+        if keep:
+            keep(name, messages, functions, outcome)

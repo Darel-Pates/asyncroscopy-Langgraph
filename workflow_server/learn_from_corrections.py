@@ -9,11 +9,18 @@ from typing import Any
 
 
 def shown(args: Any) -> str:
-    return json.dumps(args, ensure_ascii=False, sort_keys=True, default=str)[:300]
+    """The inputs as compact JSON. Text that is JSON is read first, so '{"a": 1}' and {"a": 1} are the same inputs."""
+    if isinstance(args, str):
+        try:
+            args = json.loads(args or "{}")
+        except json.JSONDecodeError:
+            pass
+    return json.dumps(args or {}, ensure_ascii=False, sort_keys=True, default=str)[:300]
 
 
 class Corrections:
-    """Remembers the last refused call of each tool in one conversation."""
+    """Remembers the last call of each tool whose inputs were refused, in one conversation. Only input refusals count:
+    a timeout or a busy microscope says nothing about how to call the tool."""
 
     def __init__(self) -> None:
         self.refused: dict[str, tuple[Any, str]] = {}

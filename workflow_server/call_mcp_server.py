@@ -69,6 +69,16 @@ def refusal(name: str, got: CallToolResult) -> str:
     return f"{name}: {words or json.dumps(held) or 'the server gave no reason'}"
 
 
+def unreachable(problem: BaseException) -> bool:
+    """True when the connection itself failed, rather than the server answering with an error."""
+    seen: BaseException | None = problem
+    while seen is not None:
+        if isinstance(seen, (ConnectionError, httpx2.ConnectError)):
+            return True
+        seen = seen.__cause__ or seen.__context__
+    return False
+
+
 class Headers(httpx2.Auth):
     def __init__(self, token: str | None = None) -> None:
         self.token = token
@@ -125,6 +135,8 @@ class Link:
                 if ready.done():
                     return
                 first = first or problem
+                if unreachable(problem):
+                    break  # nothing listens there, so SSE will not answer either
         ready.set_exception(first)
 
     def _wait(self, future: Future, what: str, limit: float, doubt: str = "", stop: Event | None = None) -> Any:
