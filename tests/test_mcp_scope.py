@@ -396,7 +396,7 @@ def pair():
     if not edmore_live:
         pytest.skip("set WORKFLOW_SERVER_TEST_EDMORE to EDMORE's MCP address, a comma, and its twin's host:port")
     url, address = edmore_live.split(",")
-    through, direct = McpScope(url), connect("direct", address)
+    through, direct = McpScope(url), connect(address)
     yield through, direct
     through.close()
     direct.close()

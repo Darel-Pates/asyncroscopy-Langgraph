@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from write_with_model import author as make_author  # noqa: E402
 
 from workflow_server.challenge import Task  # noqa: E402
-from workflow_server.export import assemble, check_skill  # noqa: E402
+from workflow_server.export import assemble  # noqa: E402
 from workflow_server.library import Library  # noqa: E402
 from workflow_server.roles import TextEnum  # noqa: E402
 
@@ -88,8 +88,7 @@ class Factory:
                 return {"problems": [f"no workflow named {state['name']} was saved"]}
             problems = library.workflow(state["name"]).problems()
             if not problems:
-                text, _ = assemble(state["task"], library, state["name"])
-                problems = check_skill(text)
+                assemble(state["task"], library, state["name"])
         except ValueError as problem:
             problems = [str(problem)]
         finally:

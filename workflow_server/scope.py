@@ -243,16 +243,12 @@ class DirectScope(Scope):
         raise MissingRole(role)
 
 
-def connect(backend: Backend | str, address: str) -> Scope:
-    if backend == Backend.DIRECT:
-        client = importlib.import_module("autoscript_tem_microscope_client").TemMicroscopeClient()
-        host, port = address.rsplit(":", 1)
-        client.connect(host, int(port))
-        return DirectScope(client, owned=True)
-    if backend == Backend.MCP:
-        from .mcp_scope import McpScope
-        return McpScope(address)
-    raise ValueError(f"there is no backend {backend!r}; use direct or mcp")
+def connect(address: str) -> "DirectScope":
+    """The AutoScript microscope or twin at host:port."""
+    client = importlib.import_module("autoscript_tem_microscope_client").TemMicroscopeClient()
+    host, port = address.rsplit(":", 1)
+    client.connect(host, int(port))
+    return DirectScope(client, owned=True)
 
 
 def plain(value: Any, limit: int | None = 40) -> Any:

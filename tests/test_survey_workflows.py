@@ -169,7 +169,7 @@ def twin():
     address = os.environ.get("WORKFLOW_SERVER_TWIN")
     if not address:
         pytest.skip("set WORKFLOW_SERVER_TWIN to the host:port of a running twin")
-    scope = connect("direct", address)
+    scope = connect(address)
 
     def load(sample, x, y):
         microscope = scope.m

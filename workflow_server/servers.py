@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from .mcp_client import Link, content, pictures, refused, shown
 from .mcp_scope import McpScope
 from .roles import ScopeError, TextEnum, roles
-from .scope import Backend, Scope, Values, connect
+from .scope import Scope, Values, connect
 from .settings import ServerSettings, Settings, is_loopback
 from .tools import Card, cards
 
@@ -198,7 +198,7 @@ class Connected(Scope):
         one = server.settings
         try:
             if one.autoscript:
-                server.scope = connect(Backend.DIRECT, one.autoscript)
+                server.scope = connect(one.autoscript)
                 server.state, server.problem = ServerState.CONNECTED, ""
                 return
             server.link = Link(one.url, one.token())

@@ -250,10 +250,10 @@ def score(task: Task, library: Library, name: str, challenges: str | Path, port:
     challenges is the folder of the MLM3_Challenges repository. Keep to the development seeds; 101-105 are the holdout."""
     if any(seed >= 101 for seed in seeds):
         raise ValueError("seeds 101-105 are the holdout; score candidates on the development seeds")
-    text, report = assemble(task, library, name)
-    problems = check_skill(text)
-    if problems:
-        return {"score": 0.0, "success_rate": 0.0, "problems": problems, "export_hash": report.export_hash}
+    try:
+        text, report = assemble(task, library, name)
+    except ValueError as problem:
+        return {"score": 0.0, "success_rate": 0.0, "problems": [str(problem)]}
     folder = Path(tempfile.mkdtemp(prefix="skill_"))
     (folder / f"{task}.py").write_text(text, encoding="utf-8", newline="\n")
     if str(challenges) not in sys.path:

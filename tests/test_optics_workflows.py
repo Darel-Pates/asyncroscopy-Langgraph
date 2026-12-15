@@ -148,7 +148,7 @@ def twin():
     if not address:
         pytest.skip("set WORKFLOW_SERVER_TWIN, for example 127.0.0.1:7524")
     from workflow_server.scope import connect
-    scope = connect("direct", address)
+    scope = connect(address)
     yield scope
     scope.close()
 

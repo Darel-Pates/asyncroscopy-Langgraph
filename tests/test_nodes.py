@@ -372,7 +372,7 @@ def test_a_weak_match_fails_unless_trusted():
 
 
 def test_only_the_chosen_microscope_offers_tools(library, monkeypatch, analysis):
-    monkeypatch.setattr(servers, "connect", lambda backend, address: BenchScope())
+    monkeypatch.setattr(servers, "connect", lambda address: BenchScope())
     scope = Connected(from_raw({"microscope": "left", "servers": {"left": {"autoscript": "a:1"}, "right": {"autoscript": "b:1"}, "maths": {"url": analysis[1]}}}), library)
     shown = {one["name"]: one["in_use"] for one in scope.status()}
     assert shown == {"left": True, "right": False, "maths": True} and "maths.add" in scope.tools()
@@ -462,7 +462,7 @@ def test_every_problem_is_told_even_after_a_bad_node(library):
 
 
 def test_two_microscopes_need_a_choice(library, monkeypatch):
-    monkeypatch.setattr(servers, "connect", lambda backend, address: BenchScope())
+    monkeypatch.setattr(servers, "connect", lambda address: BenchScope())
     raw = {"servers": {"left": {"autoscript": "a:1"}, "right": {"autoscript": "b:1"}}}
     scope = Connected(from_raw(raw), library)
     assert "more than one" in scope.problem and "left, right" in scope.problem and scope.available() == set()

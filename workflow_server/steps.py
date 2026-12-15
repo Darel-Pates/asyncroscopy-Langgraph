@@ -5,7 +5,7 @@ from typing import Any, Callable, Iterator
 
 import numpy as np
 from scipy import ndimage
-from skimage import filters, measure, morphology, segmentation
+from skimage import measure, morphology, segmentation
 
 from .roles import Rule, Rules, TextEnum, number, text, whole
 
@@ -40,9 +40,6 @@ class Step:
     inputs: Rules
     outputs: Rules
     work: Callable[..., Outputs]
-
-    def describe(self) -> dict[str, Any]:
-        return {"step": self.name, "doc": self.doc, "inputs": self.inputs, "outputs": self.outputs}
 
     def run(self, args: dict[str, Any]) -> Outputs:
         return self.work(**args)
@@ -304,56 +301,6 @@ def zero_setting(settings: list[list[float]], measured: list[list[float]]) -> Ou
             "evenness": float(weak / strong), "misfit": float(np.sqrt((misfit ** 2).sum(0).mean()))}
 
 
-@step("beam_spot", "Centre and size of the lit disc when the beam is smaller than the image.",
-      {"image": image(), "pixel_m": number("m", "pixel size of this image: the pixel_m output of the node that took it", min=1e-13)},
-      {"x_m": number("m", "centre, right of the middle"), "y_m": number("m", "centre, above the middle"), "radius_m": number("m", "radius of the disc"),
-       "lit": number("", "part of the image that is lit"), "touches_edge": {"type": "boolean", "unit": "", "doc": "true when the disc is cut off"}})
-def beam_spot(image: np.ndarray, pixel_m: float) -> Outputs:
-    a = ndimage.gaussian_filter(pixels(image), 2)
-    low, high = np.percentile(a, 1), np.percentile(a, 99.8)
-    if high <= 0 or high - low < 0.2 * high:
-        raise ValueError("no edge of the beam is in the image; it is either dark or fully lit")
-    lit = a > low + 0.35 * (high - low)
-    lit = ndimage.binary_fill_holes(ndimage.binary_closing(lit, iterations=2))
-    labels, count = ndimage.label(lit)
-    if not count:
-        raise ValueError("there is no beam in the image")
-    sizes = ndimage.sum(lit, labels, range(1, count + 1))
-    disc = labels == int(np.argmax(sizes)) + 1
-    rows, columns = np.nonzero(disc)
-    middle = [(n - 1) / 2 for n in a.shape]
-    edge = bool(rows.min() == 0 or columns.min() == 0 or rows.max() == a.shape[0] - 1 or columns.max() == a.shape[1] - 1)
-    return {"x_m": float((columns.mean() - middle[1]) * pixel_m), "y_m": float((middle[0] - rows.mean()) * pixel_m),
-            "radius_m": float(math.sqrt(disc.sum() / math.pi) * pixel_m), "lit": float(disc.mean()), "touches_edge": edge}
-
-
-@step("particles", "Find particles darker or brighter than their surroundings. Positions are from the image centre, x right and y up. Near focus, small particles on a thin film can show almost no contrast: on the EDMORE twin, 8 nm gold was not found within 0.5 um of focus and needed about 2 um underfocus. Check a count of 0 with an image further from focus.",
-      {"image": image(), "pixel_m": number("m", "pixel size of this image: the pixel_m output of the node that took it", min=1e-13), "smallest_m": number("m", "smallest diameter to keep", min=0),
-       "largest_m": number("m", "largest diameter to keep", min=0), "tone": text("", default="dark", choices=list(Tone)),
-       "strength": number("", "how many noise levels a particle must stand out", default=5.0, min=1, max=50)},
-      {"found": items("one object per particle: x_m, y_m, diameter_m, length_m, width_m, aspect, strength"), "count": whole("", "number of particles")})
-def particles(image: np.ndarray, pixel_m: float, smallest_m: float, largest_m: float, tone: str, strength: float) -> Outputs:
-    a = pixels(image)
-    wide = float(np.clip(1.5 * largest_m / pixel_m, 5, min(a.shape) / 4))
-    level = flat(a, wide) * (-1 if Tone(tone) is Tone.DARK else 1)
-    smooth = ndimage.gaussian_filter(level, float(np.clip(0.15 * smallest_m / pixel_m, 0.7, 5)))
-    middle = float(np.median(smooth))
-    noise = 1.4826 * float(np.median(np.abs(smooth - middle)))
-    cut = max(middle + strength * noise, filters.threshold_otsu(smooth) * 0.5)
-    labels = measure.label(ndimage.binary_fill_holes(smooth > cut))
-    found = []
-    for spot in measure.regionprops(labels, intensity_image=smooth):
-        diameter = spot.equivalent_diameter_area * pixel_m
-        if not smallest_m <= diameter <= largest_m:
-            continue
-        row, column = spot.centroid
-        length, width = spot.axis_major_length * pixel_m, max(spot.axis_minor_length, 1.0) * pixel_m
-        found.append({"x_m": float((column - (a.shape[1] - 1) / 2) * pixel_m), "y_m": float(((a.shape[0] - 1) / 2 - row) * pixel_m),
-                      "diameter_m": float(diameter), "length_m": float(length), "width_m": float(width), "aspect": float(length / width),
-                      "strength": float((spot.intensity_mean - middle) / max(noise, 1e-12))})
-    return {"found": found, "count": len(found)}
-
-
 @step("stage_matrix", "Learn how image directions map to stage directions from two known stage moves.",
       {"stage_x_m": number("m", "size of the move along stage x"), "stage_y_m": number("m", "size of the move along stage y"),
        "shift_x": items("picture shift [x, y] after the x move", "m"), "shift_y": items("picture shift [x, y] after the y move", "m")},
@@ -387,7 +334,7 @@ def to_stage(tiles: list[list[dict]], centres: list[list[float]], matrix: list[l
 
 
 @step("keep", "Keep the objects whose values lie in given ranges.",
-      {"found": items("objects from particles or to_stage"),
+      {"found": items("objects from size_particles or to_stage"),
        "ranges": {"type": "object", "unit": "", "doc": "for example {\"aspect\": [3, 50], \"diameter_m\": [1e-8, 3e-8]}"}},
       {"found": items("the objects that fit"), "count": whole("", "how many fit")})
 def keep(found: list[dict], ranges: dict[str, list[float]]) -> Outputs:
@@ -411,19 +358,6 @@ def brightest_region(image: np.ndarray, pixel_m: float, width_m: float) -> Outpu
     row, column = np.array(np.unravel_index(int(np.argmax(inside)), inside.shape)) + half
     return {"x_m": float((column - (a.shape[1] - 1) / 2) * pixel_m), "y_m": float(((a.shape[0] - 1) / 2 - row) * pixel_m),
             "x": float((column + 0.5) / a.shape[1]), "y": float((row + 0.5) / a.shape[0]), "mean": float(means[row, column])}
-
-
-@step("peaks", "Strongest peaks of a spectrum above its background.",
-      {"counts": {"type": "array", "unit": "counts", "doc": "spectrum"}, "channel_ev": number("eV", "width of one channel", min=1e-6),
-       "offset_ev": number("eV", "energy of channel 0", default=0.0), "most": whole("", "how many peaks to give", default=8, min=1, max=50)},
-      {"peaks": items("energy_ev and height, strongest first"), "total": number("counts", "all counts")})
-def peaks(counts: np.ndarray, channel_ev: float, offset_ev: float, most: int) -> Outputs:
-    a = np.asarray(counts, float).ravel()
-    smooth = ndimage.gaussian_filter1d(a, max(1.0, 40 / channel_ev))
-    over = smooth - ndimage.minimum_filter1d(smooth, max(3, int(600 / channel_ev)))
-    tops = np.nonzero((over == ndimage.maximum_filter1d(over, max(3, int(150 / channel_ev)))) & (over > 3 * np.sqrt(np.maximum(smooth, 1)) / 2))[0]
-    best = sorted(tops, key=lambda i: -over[i])[:most]
-    return {"peaks": [{"energy_ev": float(offset_ev + i * channel_ev), "height": float(over[i])} for i in best], "total": float(a.sum())}
 
 
 def squareness(points: np.ndarray) -> float:

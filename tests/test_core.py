@@ -132,7 +132,7 @@ def test_the_library_keeps_every_version_and_run(scope, sweep, tmp_path):
     book.close()
 
 
-def test_shift_spot_and_particles_measure_what_was_drawn():
+def test_image_shift_measures_what_was_drawn():
     rng = np.random.default_rng(0)
     scene = np.ones((300, 300)) * 1000
     yy, xx = np.mgrid[:300, :300]
@@ -143,13 +143,6 @@ def test_shift_spot_and_particles_measure_what_was_drawn():
     moved = rng.poisson(np.roll(scene, (-7, 12), (0, 1))).astype(float)
     shift = steps["image_shift"].run({"before": noisy, "after": moved, "pixel_m": 1e-9})
     assert shift["x_px"] == pytest.approx(12, abs=0.3) and shift["y_px"] == pytest.approx(7, abs=0.3)
-    found = steps["particles"].run({"image": noisy, "pixel_m": 1e-9, "smallest_m": 8e-9, "largest_m": 3e-8, "tone": "dark", "strength": 5.0})["found"]
-    assert len(found) == 3
-    assert {(round(149.5 - f["y_m"] * 1e9), round(149.5 + f["x_m"] * 1e9)) for f in found} == set(spots)
-    disc = np.where((yy - 100) ** 2 + (xx - 180) ** 2 < 50 ** 2, 900.0, 2.0)
-    spot = steps["beam_spot"].run({"image": rng.poisson(disc), "pixel_m": 1e-9})
-    assert spot["x_m"] == pytest.approx(30.5e-9, abs=1e-9) and spot["y_m"] == pytest.approx(49.5e-9, abs=1e-9)
-    assert spot["radius_m"] == pytest.approx(50e-9, rel=0.05) and not spot["touches_edge"]
 
 
 def test_the_stage_matrix_undoes_a_rotation():

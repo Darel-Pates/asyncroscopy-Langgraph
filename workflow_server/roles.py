@@ -82,11 +82,6 @@ class Role:
     can_act: bool = True
     can_read: bool = True
 
-    def describe(self) -> dict[str, Any]:
-        return {"role": self.name, "doc": self.doc, "act_inputs": self.sets if self.can_act else None,
-                "act_outputs": self.gives if self.can_act else None,
-                "read_outputs": (self.gives if not self.can_act else self.sets) if self.can_read else None}
-
     def outputs(self, reading: bool) -> dict[str, Rule]:
         if reading:
             return self.sets if self.can_act else self.gives

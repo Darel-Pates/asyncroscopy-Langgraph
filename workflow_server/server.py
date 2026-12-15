@@ -41,10 +41,8 @@ instructions = (f"A library of microscope workflows. Each one is a graph whose n
 
 class Lenient(Middleware):
     async def on_call_tool(self, context: MiddlewareContext[CallToolRequestParams], call_next: CallNext[CallToolRequestParams, ToolResult]) -> ToolResult:
-        given = dict(context.message.arguments or {})
-        given.pop("with_tiles", None)
         try:
-            return await call_next(context.copy(message=context.message.model_copy(update={"arguments": given})))
+            return await call_next(context)
         except ValidationError as problem:
             found = problem.__cause__.errors() if hasattr(problem.__cause__, "errors") else []
             problems = [f"{'.'.join(map(str, one['loc']))}: {one['msg']}" for one in found] or [str(problem)]

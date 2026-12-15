@@ -5,7 +5,7 @@ A library of microscope workflows, served to agents over MCP.
 A workflow is a graph of steps. It is stored as JSON in a SQLite database and runs as a LangGraph. A node of the graph is one of these:
 
 - `act` or `read`: a microscope role, such as `optics.focus` or `acquire.image`. Roles use metres, radians and seconds, check their limits, and check that a setting arrived.
-- `step`: a tested calculation, such as `contrast`, `image_shift` or `particles`.
+- `step`: a tested calculation, such as `contrast`, `image_shift` or `size_particles`.
 - `tool`: any tool of a connected MCP server, named `server.tool`.
 - `agent`: a language model with one skill, a short list of tools and an answer with fixed names and types. Edges can branch on the answer.
 - `workflow`: another whole workflow.
