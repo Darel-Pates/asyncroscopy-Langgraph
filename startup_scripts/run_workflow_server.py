@@ -1,3 +1,4 @@
+"""Start the workflow MCP server from a YAML config. The microscope it drives (AutoScript, or an MCP server) is started separately."""
 import argparse
 import re
 import sys
@@ -5,12 +6,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scopegraph.settings import default_port, read_settings
+from scopegraph.settings import read_settings
 from startup_scripts.config_schema import Column, Rows, Setting, configs
 from startup_scripts.process_manager import Program, launcher_main, say
 
-TITLE = "Scopegraph workflow server"
-LAUNCHER = "startup_scripts/run_mcp.py"
+TITLE = "Workflow server"
+LAUNCHER = "startup_scripts/run_workflow_server.py"
 DEFAULT_CONFIG = configs / "workflows_mcp.yaml"
 SETTINGS = [
     Setting("mcp.name", label="Server name"),
@@ -46,7 +47,7 @@ def write_address(entry, text):
     entry["url" if "://" in text else "autoscript"] = text.strip()
 
 
-ROWS = Rows("Connected servers", (Column("Address", read_address, write_address),), {"url": "http://127.0.0.1:8010/mcp"})
+ROWS = Rows("Connected servers", (Column("Address", read_address, write_address),), {"autoscript": "127.0.0.1:7524"})
 
 
 def is_config(raw):
@@ -78,7 +79,7 @@ def describe(path, config, show):
             say("Connected servers: none")
     program = Program("workflow server", [sys.executable, "-m", "scopegraph", "--config", str(path), "serve"],
                       config.http_port, local_host(config.http_host), log=False)
-    return f"run_mcp_{config.http_port}", [program], f"Workflow server ready at {address}"
+    return f"run_workflow_server_{config.http_port}", [program], f"Workflow server ready at {address}"
 
 
 def main(argv=None):

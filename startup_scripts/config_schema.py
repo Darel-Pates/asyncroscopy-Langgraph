@@ -1,6 +1,4 @@
 import os
-import re
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,8 +8,6 @@ import yaml
 project = Path(__file__).resolve().parents[1]
 configs = project / "configs"
 working = project / "outputs" / "startup"
-site_file = configs / "site.env"
-placeholder = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
 @dataclass(frozen=True)
@@ -62,32 +58,6 @@ def write_yaml(path, raw):
     os.replace(part, path)
 
 
-def site_values():
-    values = {"SCOPEGRAPH_DIR": project.as_posix(), "SCOPEGRAPH_PYTHON": Path(sys.executable).as_posix()}
-    lines = site_file.read_text(encoding="utf-8").splitlines() if site_file.exists() else []
-    for number, line in enumerate(lines, start=1):
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        name, equals, value = line.partition("=")
-        if not equals:
-            raise ValueError(f"{site_file.name} line {number} must be NAME=value")
-        if value.strip():
-            values[name.strip()] = value.strip().strip("\"'")
-    return {**values, **os.environ}
-
-
-def fill(value, values, missing):
-    if isinstance(value, dict):
-        return {key: fill(item, values, missing) for key, item in value.items()}
-    if isinstance(value, list):
-        return [fill(item, values, missing) for item in value]
-    if not isinstance(value, str):
-        return value
-    missing.update(set(placeholder.findall(value)) - set(values))
-    return placeholder.sub(lambda match: values.get(match.group(1), match.group(0)), value)
-
-
 def get_path(raw, path):
     for part in path.split("."):
         raw = raw.get(part) if isinstance(raw, dict) else None
@@ -124,7 +94,3 @@ def from_text(kind, text):
         return yaml.safe_load(text)
     except yaml.YAMLError:
         return text
-
-
-def key_column(title, key, kind="str"):
-    return Column(title, lambda entry: to_text(kind, entry.get(key)), lambda entry, text: set_path(entry, key, from_text(kind, text)))

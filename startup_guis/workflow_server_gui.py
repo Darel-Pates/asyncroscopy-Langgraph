@@ -10,7 +10,8 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QLabel, QPushButton, QTableWidgetItem
 
 from startup_guis.script_gui import ScriptGui, open_window
-from startup_scripts import run_mcp
+from scopegraph.settings import default_port
+from startup_scripts import run_workflow_server
 from startup_scripts.config_schema import get_path
 
 live_titles = ("State", "Tools", "Microscope roles")
@@ -24,12 +25,12 @@ async def ask_server(address):
     return reply
 
 
-class McpGui(ScriptGui):
+class WorkflowServerGui(ScriptGui):
     replied = Signal(object)
 
     def __init__(self, config_path=None):
         self.reply = {}
-        super().__init__(run_mcp, config_path)
+        super().__init__(run_workflow_server, config_path)
         self.replied.connect(self.show_reply)
 
     def build(self):
@@ -63,7 +64,7 @@ class McpGui(ScriptGui):
         self.loading = False
 
     def address(self):
-        return run_mcp.http_address(get_path(self.raw, "mcp.http_host") or "127.0.0.1", get_path(self.raw, "mcp.http_port") or run_mcp.default_port)
+        return run_workflow_server.http_address(get_path(self.raw, "mcp.http_host") or "127.0.0.1", get_path(self.raw, "mcp.http_port") or default_port)
 
     def refresh(self):
         self.refresh_button.setEnabled(False)
@@ -91,4 +92,4 @@ class McpGui(ScriptGui):
 
 
 if __name__ == "__main__":
-    sys.exit(open_window(McpGui))
+    sys.exit(open_window(WorkflowServerGui))

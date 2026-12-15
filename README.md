@@ -20,7 +20,7 @@ pip install -e ".[gui]"
 pip install -e ".[notebooks]"
 ```
 
-The second line adds the start windows. The third adds what the notebooks need. The EDMORE twin's AutoScript client comes with EDMORE. Do not add it to this repository.
+The second line adds the workflow server window. The third adds what the notebooks need. The EDMORE twin's AutoScript client comes with EDMORE. Do not add it to this repository.
 
 ## Configure
 
@@ -28,29 +28,31 @@ A YAML file names the servers to connect to, which one is the microscope, and th
 
 ```yaml
 mcp: {name: scopegraph, http_host: 127.0.0.1, http_port: 8006}
-microscope: edmore_twin
+microscope: autoscript
 servers:
-  edmore_twin: {url: "http://127.0.0.1:8010/mcp", exclude: ["twin_*"]}
-  asyncroscopy_twin: {url: "http://127.0.0.1:8200/mcp", enabled: false}
+  autoscript: {autoscript: "127.0.0.1:7524"}
+  edmore_mcp: {url: "http://127.0.0.1:8010/mcp", exclude: ["twin_*"], enabled: false}
+  asyncroscopy_mcp: {url: "http://127.0.0.1:8200/mcp", enabled: false}
 app: ""
 agent: {model: gemma4:31b}
 search: {model: nomic-embed-text}
 ```
 
-- `servers`: MCP servers by `url`, or an AutoScript simulator by `autoscript: HOST:PORT`. `exclude` hides tools by name. `token_env` names an environment variable that holds a token.
+- `servers`: an AutoScript microscope or simulator by `autoscript: HOST:PORT`, or MCP servers by `url`. AutoScript directly is the fastest, because each role is one call. The MCP servers of EDMORE and asyncroscopy give the same workflows through their tools. `exclude` hides tools by name. `token_env` names an environment variable that holds a token.
 - `microscope`: the server whose tools become the roles. The tools of a second microscope are not offered, so one workflow cannot drive two instruments.
 - `app`: the Angstrom database. When it is set, the servers saved in Angstrom are connected too.
 - `agent`: the model for agent nodes. A `url` that ends in `/v1` is an OpenAI-compatible server; the default is Ollama on this computer. `key_env` names the variable that holds a key.
 - `search`: the embedding model for `find_nodes`. Without it, the search uses words only and says so.
 
-## Start the servers
+## Start the workflow server
+
+Start the microscope first, from its own repository: the EDMORE twin (`python -m tem_twin3` in EDMORE's `vendor/talos-twin`, AutoScript on port 7524), a real instrument, or asyncroscopy's MCP server. This repository does not start them. Then:
 
 ```
-python startup_scripts/run_servers.py --yaml configs/edmore_twin.yaml
-python startup_scripts/run_mcp.py --yaml configs/workflows_mcp.yaml
+python startup_scripts/run_workflow_server.py --yaml configs/workflows_mcp.yaml
 ```
 
-The first starts the EDMORE twin and its MCP server. Copy `configs/site.env.example` to `configs/site.env` and fill in the folders first. The second starts this library's MCP server at `http://127.0.0.1:8006/mcp`. `startup_guis/` has a window for each, and `server_gui.py` shows the connected servers and their tools.
+It starts the workflow MCP server at `http://127.0.0.1:8006/mcp`. `startup_guis/workflow_server_gui.py` does the same in a window: it edits the config, starts and stops the server, and shows the connected servers and their roles.
 
 ## Use it from the GUI
 
