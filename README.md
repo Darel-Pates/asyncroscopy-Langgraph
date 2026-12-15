@@ -1,2 +1,151 @@
-# asyncroscopy-Langgraph
-Langgraph workflows to be used with asyncroscopy
+# scopegraph
+
+A library of microscope workflows, served to agents over MCP.
+
+A workflow is a graph of steps. It is stored as JSON in a SQLite database and runs as a LangGraph. A node of the graph is one of these:
+
+- `act` or `read`: a microscope role, such as `optics.focus` or `acquire.image`. Roles use metres, radians and seconds, check their limits, and check that a setting arrived.
+- `step`: a tested calculation, such as `contrast`, `image_shift` or `particles`.
+- `tool`: any tool of a connected MCP server, named `server.tool`.
+- `agent`: a language model with one skill, a short list of tools and an answer with fixed names and types. Edges can branch on the answer.
+- `workflow`: another whole workflow.
+
+A workflow without agents runs the same steps every time, without a language model.
+
+## Install
+
+```
+pip install -e ".[test]"
+pip install -e ".[gui]"
+pip install -e ".[notebooks]"
+```
+
+The second line adds the start windows. The third adds what the notebooks need. The EDMORE twin's AutoScript client comes with EDMORE. Do not add it to this repository.
+
+## Configure
+
+A YAML file names the servers to connect to, which one is the microscope, and the models. `configs/workflows_mcp.yaml` is an example:
+
+```yaml
+mcp: {name: scopegraph, http_host: 127.0.0.1, http_port: 8006}
+microscope: edmore_twin
+servers:
+  edmore_twin: {url: "http://127.0.0.1:8010/mcp", exclude: ["twin_*"]}
+  asyncroscopy_twin: {url: "http://127.0.0.1:8200/mcp", enabled: false}
+app: ""
+agent: {model: gemma4:31b}
+search: {model: nomic-embed-text}
+```
+
+- `servers`: MCP servers by `url`, or an AutoScript simulator by `autoscript: HOST:PORT`. `exclude` hides tools by name. `token_env` names an environment variable that holds a token.
+- `microscope`: the server whose tools become the roles. The tools of a second microscope are not offered, so one workflow cannot drive two instruments.
+- `app`: the Angstrom database. When it is set, the servers saved in Angstrom are connected too.
+- `agent`: the model for agent nodes. A `url` that ends in `/v1` is an OpenAI-compatible server; the default is Ollama on this computer. `key_env` names the variable that holds a key.
+- `search`: the embedding model for `find_nodes`. Without it, the search uses words only and says so.
+
+## Start the servers
+
+```
+python startup_scripts/run_servers.py --yaml configs/edmore_twin.yaml
+python startup_scripts/run_mcp.py --yaml configs/workflows_mcp.yaml
+```
+
+The first starts the EDMORE twin and its MCP server. Copy `configs/site.env.example` to `configs/site.env` and fill in the folders first. The second starts this library's MCP server at `http://127.0.0.1:8006/mcp`. `startup_guis/` has a window for each, and `server_gui.py` shows the connected servers and their tools.
+
+## Use it from the GUI
+
+The coordination agent in the GUI calls these tools:
+
+- `find_nodes`: search workflows, agents, roles, steps and tools by meaning and by words.
+- `view_workflow`: read a workflow, or the manual `write_a_workflow`.
+- `draft_workflow`: check, create, patch or delete a workflow or an agent.
+- `run_workflow`, `workflow_status`, `stop_workflow`, `list_runs`.
+- `connected_servers`: the servers in use, and which one is the microscope.
+
+Angstrom also calls `set_connected_servers` with the servers that are connected in it, so their tools become nodes. Its model cannot call that tool.
+
+## Use it from Python or the command line
+
+```python
+from scopegraph import Connected, Library, Model, read_settings
+
+settings = read_settings("configs/workflows_mcp.yaml")
+library = Library()
+scope = Connected(settings, library)
+record = library.workflow("tem_autofocus").run(scope)
+print(record["status"], record["outputs"], record["error"])
+record = library.workflow("focus_until_good").run(scope, model=Model(settings.agent))
+scope.close()
+```
+
+```
+scopegraph --config configs/workflows_mcp.yaml find bring the image into focus
+scopegraph --config configs/workflows_mcp.yaml run tem_autofocus
+scopegraph --config configs/workflows_mcp.yaml serve
+```
+
+The database is `~/.scopegraph/workflows.db`, or `SCOPEGRAPH_DB`. It keeps every version of every workflow, every run, and the fixes that worked.
+
+## Give an agent node a skill
+
+An agent is a language model with one task, a few tools and a fixed answer. Any agent in the library can also be a skill for another agent. Name it in the node:
+
+```json
+"check": {"agent": "coordinator", "skill": "check_defocus", "with": {"defocus_m": "{measure.defocus_m}"}}
+```
+
+The node takes the skill's inputs and answer, so edges can branch on `check.accepted`. The agent runs with its own model and rules, then the skill's instructions, and it may use the tools of both. One general `coordinator` agent can then do many small checks, each written once as a skill.
+
+The library ships `coordinator` and one skill, `check_defocus`. That skill measures the defocus again with `measure_defocus` and accepts the first value only when the two agree within 50 nm. A node that names its own agent as its skill is refused. So is a skill that is a workflow. The run is refused up front when the microscope lacks a role that the skill needs.
+
+## Export skill files for challenge 3.13
+
+Challenge 3.13 takes one Python file per task, which may use only AutoScript, numpy, scipy and scikit-image. `scopegraph export` writes them:
+
+```
+scopegraph export skills
+python -m mlm3.skills skills --seeds 5
+```
+
+The second line is the organisers' scorer; run it in their repository. Each file holds the workflow's JSON, the library's roles, expressions and steps, the direct AutoScript scope and `standalone.Runner`, which runs a workflow without LangGraph. The files are copied together in a fixed order, and nothing in them is written by a model. `skills/export.json` lists the hash of each file and of each source.
+
+- Agents and tools of other servers are refused, because a skill file runs alone.
+- Only a microscope whose server calls itself a twin is accepted.
+- The task's units are converted in `scopegraph/challenge.py` only. The scorer gives nanometres; the workflows use metres.
+- `tests/test_export.py` runs each workflow through LangGraph and through its file, on two copies of a fake microscope, and checks that both make the same calls and give the same outputs. It also loads a file with scopegraph and LangGraph blocked.
+
+Do not edit the files in `skills/`. Change the workflow or the source and export again.
+
+## Let a model write a task workflow
+
+`benchmarks/factory.py` runs the seven-stage factory of OUTLINE.md for a challenge task. A model writes a workflow through the library server, and the factory exports it. The organisers' scorer then checks the file on development seeds, and the factory sends the results back for repair, up to 8 candidates. A candidate that passes every development seed is frozen and scored once on the holdout seeds 101–105. On 15 December the factory's tem_autofocus, written by Gemma 4 31B, passed all five holdout seeds; see `benchmarks/RESULTS.md`.
+
+## Notebooks
+
+`notebooks/` holds five notebooks, saved with their output from the EDMORE twin:
+
+1. `01_tour`: connect, find a workflow, run it.
+2. `02_write_a_workflow`: draft, check, save, run and patch a workflow.
+3. `03_agents_and_graphs_as_nodes`: agents, nested workflows and tools of a server as nodes.
+4. `04_five_workflows_written_by_gemma`: five workflows that gemma4:31b wrote through the MCP server, run again without a model.
+5. `05_the_mcp_server`: the MCP tools, called as the GUI calls them.
+
+Set `SCOPEGRAPH_CONFIG` to your config before you start Jupyter.
+
+## Safety
+
+Workflows written by agents run on the microscope without a separate approval here. An instrument's own server still applies its approvals and limits. The server has no login and listens on this computer only. A workflow checks its settings after it sets them, has a limit on every loop and on its time, and puts back the settings listed under `restore`, also after an error or a stop.
+
+## Test
+
+```
+pytest
+```
+
+Tests that need a simulator are skipped, and say so, until you give an address:
+
+- `SCOPEGRAPH_TEST_MCP`: the MCP address of an asyncroscopy digital twin.
+- `SCOPEGRAPH_TWIN`: the AutoScript address of an EDMORE twin, such as `127.0.0.1:7524`.
+- `SCOPEGRAPH_TEST_EDMORE`: the MCP address and the AutoScript address of an EDMORE twin, separated by a comma.
+
+`benchmarks/score_twin.py` scores workflows with the organisers' scorer for hackathon challenge 3.13. `benchmarks/author_with_model.py` lets a local Ollama model write and run workflows from the requests in `benchmarks/requests*.json`. Results are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
