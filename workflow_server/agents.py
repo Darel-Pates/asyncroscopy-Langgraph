@@ -14,6 +14,7 @@ from skimage.transform import resize
 from .expressions import Names
 from .roles import Rule, Rules, ScopeError, Stopped, ValueType, check_args, roles
 from .scope import plain
+from .save_training_data import TrainingLog, openai_messages
 from .settings import AgentSettings
 from .tools import tool_inputs
 
@@ -66,6 +67,7 @@ class Model:
         self.settings, self.secret = settings, os.environ.get(settings.key_env, "") if settings.key_env else ""
         self.native = not settings.url.rstrip("/").endswith("/v1")
         self.worker = ThreadPoolExecutor(1, "model")
+        self.log = TrainingLog(settings.training_data) if settings.training_data else None
 
     def name(self, agent: "Agent") -> str:
         return agent.spec.get("model") or self.settings.model
@@ -85,8 +87,12 @@ class Model:
                 raise ScopeError(f"the model {name} at {self.settings.url} did not answer: {str(problem) or type(problem).__name__}") from problem
 
     def chat(self, name: str, messages: list[Message], tools: list[dict[str, Any]], limit: float) -> tuple[str, list[Call]]:
-        """One turn: the model's text and its tool calls, from Ollama's own API or from an OpenAI-compatible /v1 API."""
-        return (self._native if self.native else self._open)(name, messages, tools, limit)
+        """One turn: the model's text and its tool calls, from Ollama's own API or from an OpenAI-compatible /v1 API.
+        With training_data set, the turn is also saved as a fine-tuning example."""
+        text, calls = (self._native if self.native else self._open)(name, messages, tools, limit)
+        if self.log:
+            self.log.save(name, messages, tools, text, calls)
+        return text, calls
 
     def _post(self, path: str, body: dict[str, Any], limit: float) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {self.secret}"} if self.secret else {}
@@ -112,18 +118,7 @@ class Model:
                                           for i, c in enumerate(got.get("tool_calls") or [])]
 
     def _open(self, name: str, messages: list[Message], tools: list[dict[str, Any]], limit: float) -> tuple[str, list[Call]]:
-        sent = []
-        for m in messages:
-            one = {"role": m["role"], "content": m["content"]}
-            if m.get("images"):
-                one["content"] = [{"type": "text", "text": m["content"]},
-                                  *({"type": "image_url", "image_url": {"url": f"data:image/png;base64,{image}"}} for image in m["images"])]
-            if m.get("calls"):
-                one["tool_calls"] = [{"id": c["id"], "type": "function", "function": {
-                    "name": c["name"], "arguments": c["args"] if isinstance(c["args"], str) else json.dumps(c["args"])}} for c in m["calls"]]
-            if m.get("tool"):
-                one["tool_call_id"] = m["id"]
-            sent.append(one)
+        sent = openai_messages(messages)
         got = self._post("/chat/completions", {"model": name, "messages": sent, "tools": tools, "temperature": 0, "seed": 1}, limit)["choices"][0]["message"]
         return got.get("content") or "", [{"id": c["id"], "name": c["function"]["name"], "args": c["function"]["arguments"]} for c in got.get("tool_calls") or []]
 

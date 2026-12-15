@@ -35,14 +35,14 @@ servers:
   asyncroscopy_mcp: {url: "http://127.0.0.1:8200/mcp"}
   pytemlib: {url: "http://127.0.0.1:8003/mcp"}
 app: ""
-agent: {model: gemma4:31b}
+agent: {model: gemma4:31b, training_data: outputs/training/turns.jsonl}
 search: {model: nomic-embed-text}
 ```
 
 - `servers`: an AutoScript microscope or simulator by `autoscript: HOST:PORT`, or MCP servers by `url`. AutoScript directly is the fastest, because each role is one call. The MCP servers of EDMORE and asyncroscopy give the same workflows through their tools. Every server listed is connected when it is running and skipped when it is not, and the next call tries again; `enabled: false` leaves one out. `exclude` hides tools by name. `token_env` names an environment variable that holds a token.
 - `microscope`: the server whose tools become the roles. The tools of a second microscope are not offered, so one workflow cannot drive two instruments.
 - `app`: the Angstrom database. When it is set, the servers saved in Angstrom are connected too.
-- `agent`: the model for agent nodes. A `url` that ends in `/v1` is an OpenAI-compatible server; the default is Ollama on this computer. `key_env` names the variable that holds a key.
+- `agent`: the model for agent nodes. A `url` that ends in `/v1` is an OpenAI-compatible server; the default is Ollama on this computer. `key_env` names the variable that holds a key. `training_data` names a JSONL file. Every model turn is then saved there in the OpenAI chat format, as an example for fine-tuning. `TrainingLog.label` adds a line that grades a conversation, for example with its score.
 - `search`: the embedding model for `find_nodes`. Without it, the search uses words only and says so.
 
 ## Start the workflow server
