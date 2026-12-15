@@ -51,7 +51,7 @@ class SearchSettings:
 
 @dataclass(frozen=True)
 class Settings:
-    name: str = "scopegraph"
+    name: str = "workflow_server"
     http_host: str = "127.0.0.1"
     http_port: int = default_port
     allow_network: bool = False

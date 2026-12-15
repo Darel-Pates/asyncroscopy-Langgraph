@@ -4,12 +4,12 @@ import re
 
 import pytest
 
-from scopegraph import authoring
-from scopegraph.__main__ import main
-from scopegraph.library import Library
-from scopegraph.roles import roles
-from scopegraph.search import Finder
-from scopegraph.settings import SearchSettings
+from workflow_server import authoring
+from workflow_server.__main__ import main
+from workflow_server.library import Library
+from workflow_server.roles import roles
+from workflow_server.search import Finder
+from workflow_server.settings import SearchSettings
 
 
 def by_words(library):
@@ -173,7 +173,7 @@ def test_the_command_line(tmp_path, sweep, scope, monkeypatch, capsys):
     file.write_text(json.dumps(sweep))
     file.with_suffix(".md").write_text("A guide")
     scope.problem = ""
-    monkeypatch.setattr("scopegraph.__main__.Connected", lambda settings, library: scope)
+    monkeypatch.setattr("workflow_server.__main__.Connected", lambda settings, library: scope)
 
     def call(*args):
         code = main(["--db", database, *args])
@@ -203,4 +203,4 @@ def test_the_hermes_folder(tmp_path, capsys):
     text = (tmp_path / "microscope-skills" / "SKILL.md").read_text(encoding="utf-8")
     assert text.startswith("---\nname: microscope-skills\n") and "{url}" not in text and "Loop example" in text
     description = re.search(r"^description: (.*)$", text, re.M)[1]
-    assert len(description) <= 60 and "mcp__scopegraph__find_nodes" in text
+    assert len(description) <= 60 and "mcp__workflow_server__find_nodes" in text

@@ -11,9 +11,9 @@ import pytest
 from conftest import BenchScope
 from fastmcp import Client
 
-from scopegraph import server as serving
-from scopegraph.library import Library
-from scopegraph.settings import from_raw
+from workflow_server import server as serving
+from workflow_server.library import Library
+from workflow_server.settings import from_raw
 
 port = 8296
 quiet = from_raw({"search": {"url": "http://127.0.0.1:9", "model": "none"}})

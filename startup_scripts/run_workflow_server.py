@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scopegraph.settings import read_settings
+from workflow_server.settings import read_settings
 from startup_scripts.config_schema import Column, Rows, Setting, configs
 from startup_scripts.process_manager import Program, launcher_main, say
 
@@ -77,7 +77,7 @@ def describe(path, config, show):
             say(f"Connected server: {server.name} at {server.url or server.autoscript}{' (microscope)' if server.name == config.microscope else ''}")
         if not config.servers:
             say("Connected servers: none")
-    program = Program("workflow server", [sys.executable, "-m", "scopegraph", "--config", str(path), "serve"],
+    program = Program("workflow server", [sys.executable, "-m", "workflow_server", "--config", str(path), "serve"],
                       config.http_port, local_host(config.http_host), log=False)
     return f"run_workflow_server_{config.http_port}", [program], f"Workflow server ready at {address}"
 

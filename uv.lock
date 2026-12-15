@@ -3299,7 +3299,7 @@ wheels = [
 ]
 
 [[package]]
-name = "scopegraph"
+name = "workflow-server"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

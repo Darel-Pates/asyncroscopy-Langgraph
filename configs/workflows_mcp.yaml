@@ -1,6 +1,6 @@
 # The workflow server. Start the microscope first, from its own repository: the EDMORE twin, a real instrument, or asyncroscopy.
 mcp:
-  name: scopegraph
+  name: workflow_server
   http_host: 127.0.0.1
   http_port: 8006
 # The microscope that workflows drive. AutoScript directly is the fastest; the MCP servers show the same workflows over roles.

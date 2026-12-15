@@ -10,7 +10,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QLabel, QPushButton, QTableWidgetItem
 
 from startup_guis.script_gui import ScriptGui, open_window
-from scopegraph.settings import default_port
+from workflow_server.settings import default_port
 from startup_scripts import run_workflow_server
 from startup_scripts.config_schema import get_path
 

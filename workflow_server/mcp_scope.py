@@ -63,7 +63,7 @@ class McpScope(Scope):
         self.declared: dict[str, str] = {}
         self.simulated: bool | None = None
         self.tem_light: Values | None = None
-        self.folder = tempfile.TemporaryDirectory(prefix="scopegraph_", ignore_cleanup_errors=True)
+        self.folder = tempfile.TemporaryDirectory(prefix="workflow_server_", ignore_cleanup_errors=True)
         try:
             self._look()
         except BaseException:

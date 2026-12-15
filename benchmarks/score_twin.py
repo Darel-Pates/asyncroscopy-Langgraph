@@ -5,9 +5,9 @@ import types
 import warnings
 from pathlib import Path
 
-from scopegraph.challenge import TASKS, Task
-from scopegraph.library import Library
-from scopegraph.scope import DirectScope
+from workflow_server.challenge import TASKS, Task
+from workflow_server.library import Library
+from workflow_server.scope import DirectScope
 
 
 def as_bench_workflow(library: Library, task: Task, name: str) -> types.ModuleType:

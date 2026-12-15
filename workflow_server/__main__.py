@@ -30,7 +30,7 @@ metadata:
 
 # Microscope workflows
 
-A library of tested microscope workflows, reached through the MCP server scopegraph. The tools act on a real or simulated microscope.
+A library of tested microscope workflows, reached through the MCP server workflow_server. The tools act on a real or simulated microscope.
 
 ## When to Use
 
@@ -38,16 +38,16 @@ Use this for any task on the microscope: images, focus, alignment, maps, spectra
 
 ## Set up
 
-The person starts the server with `python -m scopegraph --config FILE serve`, and adds it to the Hermes config.yaml:
+The person starts the server with `python -m workflow_server --config FILE serve`, and adds it to the Hermes config.yaml:
 
 ```yaml
 mcp_servers:
-  scopegraph:
+  workflow_server:
     url: "{url}"
     timeout: 150
 ```
 
-Hermes puts mcp__scopegraph__ in front of each tool name, for example mcp__scopegraph__find_nodes. If these tools are missing, tell the person. Do not work around it.
+Hermes puts mcp__workflow_server__ in front of each tool name, for example mcp__workflow_server__find_nodes. If these tools are missing, tell the person. Do not work around it.
 
 ## Procedure
 
@@ -132,9 +132,9 @@ def run_workflow(library: Library, args: argparse.Namespace, settings: Settings)
 
 
 def parse(argv: Sequence[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="scopegraph", description="Microscope workflows that run without a language model.")
+    parser = argparse.ArgumentParser(prog="workflow_server", description="Microscope workflows that run without a language model.")
     parser.add_argument("--config", help="YAML file that names the servers, the agent model and the library file")
-    parser.add_argument("--db", help="library file; the default is SCOPEGRAPH_DB or ~/.scopegraph/workflows.db")
+    parser.add_argument("--db", help="library file; the default is WORKFLOW_SERVER_DB or ~/.workflow_server/workflows.db")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="list all workflows and agents")
     finding = commands.add_parser("find", help="search workflows, agents, roles, steps and the tools of servers that were connected before")

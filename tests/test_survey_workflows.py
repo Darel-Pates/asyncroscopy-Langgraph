@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from scipy import ndimage
 
-from scopegraph.library import Library
-from scopegraph.scope import Scope, connect
-from scopegraph.steps import steps
+from workflow_server.library import Library
+from workflow_server.scope import Scope, connect
+from workflow_server.steps import steps
 
 names = ["calibrate_stage", "find_particles", "focus_sweep", "map_region", "particle_spectra", "raster_count",
          "spectrum_at_best_region", "spectrum_at_point", "spectrum_on_feature"]
@@ -166,9 +166,9 @@ def test_an_empty_field_stops_before_the_beam_is_parked(shipped):
 
 @pytest.fixture(scope="module")
 def twin():
-    address = os.environ.get("SCOPEGRAPH_TWIN")
+    address = os.environ.get("WORKFLOW_SERVER_TWIN")
     if not address:
-        pytest.skip("set SCOPEGRAPH_TWIN to the host:port of a running twin")
+        pytest.skip("set WORKFLOW_SERVER_TWIN to the host:port of a running twin")
     scope = connect("direct", address)
 
     def load(sample, x, y):

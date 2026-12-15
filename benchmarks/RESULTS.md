@@ -4,7 +4,7 @@ All runs used simulators. No real microscope was used.
 
 ## Exported skill files on the EDMORE twin
 
-`scopegraph export skills` writes one standalone file per task. The organisers' scorer (`python -m mlm3.skills`) ran those files directly, with no adapter, on seeds the files were never tuned on.
+`workflow_server export skills` writes one standalone file per task. The organisers' scorer (`python -m mlm3.skills`) ran those files directly, with no adapter, on seeds the files were never tuned on.
 
 | Seeds | tem_autofocus | eucentric_height | center_c2_aperture | raster_count | find_particles | Score |
 |---|---|---|---|---|---|---|
@@ -47,7 +47,7 @@ Library fixes found this way, each general and tested:
 gather → author → validate → export and evaluate → repair or freeze → holdout → record.
 
 - A candidate is a library workflow the model wires from roles, steps and saved workflows; no generated Python runs.
-- Each candidate is exported with `scopegraph export`, and the organisers' scorer runs that file in its own process.
+- Each candidate is exported with `workflow_server export`, and the organisers' scorer runs that file in its own process.
 - Only development results (seeds 1–5) go back to the model. The holdout seeds 101–105 are scored once, on the frozen file, with no feedback.
 - A campaign has at most 8 candidates.
 
@@ -88,7 +88,7 @@ The local branch `scopegraph-twin-tem` of pycroscopy/asyncroscopy (4 commits, 77
 - C2 intensity and aperture;
 - STEM diffraction.
 
-The branch also adds MCP tools with the EDMORE twin's names and units. McpScope then finds acquire.image, optics.beam_tilt, optics.magnification, optics.intensity and aperture.c2 with no change on the scopegraph side.
+The branch also adds MCP tools with the EDMORE twin's names and units. McpScope then finds acquire.image, optics.beam_tilt, optics.magnification, optics.intensity and aperture.c2 with no change on the workflow_server side.
 
 The shipped workflows ran to completion on it:
 
@@ -98,7 +98,7 @@ The shipped workflows ran to completion on it:
 | tem_autofocus | 3 µm defocus | 8 nm |
 | center_c2_aperture | 9 µm | 12 nm |
 
-center_c2_aperture also needs `acquire.diffraction`, which McpScope does not map on any MCP server. It ran through a scratch subclass that adds this role (about 25 lines). That mapping is not in `scopegraph/mcp_scope.py` yet. The twin's hidden alignment is fixed in its config, not randomized per seed, so these are runs, not scored trials.
+center_c2_aperture also needs `acquire.diffraction`, which McpScope does not map on any MCP server. It ran through a scratch subclass that adds this role (about 25 lines). That mapping is not in `workflow_server/mcp_scope.py` yet. The twin's hidden alignment is fixed in its config, not randomized per seed, so these are runs, not scored trials.
 
 ## Agent nodes with skills
 
@@ -117,7 +117,7 @@ An agent node may now name a skill: `{"agent": "coordinator", "skill": "check_de
   - `column` edge cases.
   - Skills hidden in views.
   - Several hints.
-- Every function in `scopegraph` has type hints. Fixed sets are TextEnums: NodeKind, RunStatus (now with REFUSED), ValueType, Backend, Task, Tone, Extreme, ServerState, Origin, Action, FoundKind and Author.
+- Every function in `workflow_server` has type hints. Fixed sets are TextEnums: NodeKind, RunStatus (now with REFUSED), ValueType, Backend, Task, Tone, Extreme, ServerState, Origin, Action, FoundKind and Author.
 - `standalone.Runner` holds the run logic; `graph.Job` overrides five small hooks. The offline suite: 216 passed, 11 skipped (the 11 need simulators).
 
 # Results, 14 December 2026 (earlier)
@@ -166,7 +166,7 @@ Each request was tried once or twice. This shows that the path works, and is not
 
 ## Gemma 4 31B writes five workflows by itself
 
-`benchmarks/author_with_model.py` gave `gemma4:31b` each request in `benchmarks/requests.json` and `benchmarks/requests_unseen.json` and only the tools of the scopegraph MCP server. The twin was EDMORE's, through its MCP server, with its `twin_*` answer tools hidden. Nothing in the library was written for these requests. Each saved workflow was then run twice more with no model. All ten were written, saved, and gave the same result in both reruns. Reading each one against its request:
+`benchmarks/author_with_model.py` gave `gemma4:31b` each request in `benchmarks/requests.json` and `benchmarks/requests_unseen.json` and only the tools of the workflow_server MCP server. The twin was EDMORE's, through its MCP server, with its `twin_*` answer tools hidden. Nothing in the library was written for these requests. Each saved workflow was then run twice more with no model. All ten were written, saved, and gave the same result in both reruns. Reading each one against its request:
 
 | Request | Workflow | Verdict |
 |---|---|---|

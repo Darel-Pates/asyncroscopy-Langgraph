@@ -1,5 +1,5 @@
 # Library server for model-written workflows on the EDMORE TEM twin, through AutoScript directly.
-mcp: {name: scopegraph_edmore, http_host: 127.0.0.1, http_port: 8016}
+mcp: {name: workflow_server_edmore, http_host: 127.0.0.1, http_port: 8016}
 library: {database: outputs/authored/edmore.db}
 microscope: edmore_twin
 servers:

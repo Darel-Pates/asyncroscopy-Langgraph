@@ -8,10 +8,10 @@ from types import ModuleType
 import pytest
 
 from fake_autoscript import FakeMicroscope, install
-from scopegraph.challenge import TASKS, Task, find_particles_inputs, raster_count_inputs
-from scopegraph.export import assemble, check_skill, export, workflow_specs
-from scopegraph.library import Library
-from scopegraph.scope import DirectScope, plain
+from workflow_server.challenge import TASKS, Task, find_particles_inputs, raster_count_inputs
+from workflow_server.export import assemble, check_skill, export, workflow_specs
+from workflow_server.library import Library
+from workflow_server.scope import DirectScope, plain
 
 PARAMS: dict[Task, dict] = {Task.FIND_PARTICLES: {"size_nm": [20, 60], "aspect": [1.0, 1.6]},
                             Task.RASTER_COUNT: {"region_nm": [-1000.0, -1000.0, 1000.0, 1000.0]}}
@@ -55,7 +55,7 @@ def test_the_checks_catch_forbidden_code() -> None:
 def test_the_committed_skill_files_match_the_source() -> None:
     for task in Task:
         text, _ = assemble(task)
-        assert (Path(__file__).parents[1] / "skills" / f"{task}.py").read_text(encoding="utf-8") == text, f"run: scopegraph export skills ({task})"
+        assert (Path(__file__).parents[1] / "skills" / f"{task}.py").read_text(encoding="utf-8") == text, f"run: workflow_server export skills ({task})"
 
 
 def test_workflows_with_agents_are_not_exported() -> None:
@@ -77,13 +77,13 @@ def test_the_boundary_converts_nanometres_and_refuses_unknown_parameters() -> No
 
 
 def test_a_skill_runs_with_the_framework_blocked(skills: Path) -> None:
-    """In a fresh interpreter in which scopegraph, LangGraph and MCP cannot be imported."""
+    """In a fresh interpreter in which workflow_server, LangGraph and MCP cannot be imported."""
     code = f"""
 import sys, importlib.abc, importlib.util
 sys.path.insert(0, {str(Path(__file__).parent)!r})
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, name, path, target=None):
-        if name.split('.')[0] in ('scopegraph', 'langgraph', 'langchain_core', 'mcp', 'fastmcp', 'httpx', 'ollama', 'openai'):
+        if name.split('.')[0] in ('workflow_server', 'langgraph', 'langchain_core', 'mcp', 'fastmcp', 'httpx', 'ollama', 'openai'):
             raise ImportError('blocked ' + name)
 sys.meta_path.insert(0, Block())
 import pytest
@@ -94,7 +94,7 @@ skill = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(skill)
 out = skill.run(fake_autoscript.FakeMicroscope(5), size_nm=[20, 60], aspect=[1.0, 1.6])
 assert len(out['positions_nm']) > 3, out
-assert not [name for name in sys.modules if name.split('.')[0] in ('scopegraph', 'langgraph')]
+assert not [name for name in sys.modules if name.split('.')[0] in ('workflow_server', 'langgraph')]
 print('ok', len(out['positions_nm']))
 """
     done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=300)

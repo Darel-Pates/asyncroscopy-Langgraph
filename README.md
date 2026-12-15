@@ -1,4 +1,4 @@
-# scopegraph
+# workflow_server
 
 A library of microscope workflows, served to agents over MCP.
 
@@ -27,7 +27,7 @@ The second line adds the workflow server window. The third adds what the noteboo
 A YAML file names the servers to connect to, which one is the microscope, and the models. `configs/workflows_mcp.yaml` is an example:
 
 ```yaml
-mcp: {name: scopegraph, http_host: 127.0.0.1, http_port: 8006}
+mcp: {name: workflow_server, http_host: 127.0.0.1, http_port: 8006}
 microscope: autoscript
 servers:
   autoscript: {autoscript: "127.0.0.1:7524"}
@@ -69,7 +69,7 @@ Angstrom also calls `set_connected_servers` with the servers that are connected 
 ## Use it from Python or the command line
 
 ```python
-from scopegraph import Connected, Library, Model, read_settings
+from workflow_server import Connected, Library, Model, read_settings
 
 settings = read_settings("configs/workflows_mcp.yaml")
 library = Library()
@@ -81,12 +81,12 @@ scope.close()
 ```
 
 ```
-scopegraph --config configs/workflows_mcp.yaml find bring the image into focus
-scopegraph --config configs/workflows_mcp.yaml run tem_autofocus
-scopegraph --config configs/workflows_mcp.yaml serve
+workflow_server --config configs/workflows_mcp.yaml find bring the image into focus
+workflow_server --config configs/workflows_mcp.yaml run tem_autofocus
+workflow_server --config configs/workflows_mcp.yaml serve
 ```
 
-The database is `~/.scopegraph/workflows.db`, or `SCOPEGRAPH_DB`. It keeps every version of every workflow, every run, and the fixes that worked.
+The database is `~/.workflow_server/workflows.db`, or `WORKFLOW_SERVER_DB`. It keeps every version of every workflow, every run, and the fixes that worked.
 
 ## Give an agent node a skill
 
@@ -102,10 +102,10 @@ The library ships `coordinator` and one skill, `check_defocus`. That skill measu
 
 ## Export skill files for challenge 3.13
 
-Challenge 3.13 takes one Python file per task, which may use only AutoScript, numpy, scipy and scikit-image. `scopegraph export` writes them:
+Challenge 3.13 takes one Python file per task, which may use only AutoScript, numpy, scipy and scikit-image. `workflow_server export` writes them:
 
 ```
-scopegraph export skills
+workflow_server export skills
 python -m mlm3.skills skills --seeds 5
 ```
 
@@ -113,8 +113,8 @@ The second line is the organisers' scorer; run it in their repository. Each file
 
 - Agents and tools of other servers are refused, because a skill file runs alone.
 - Only a microscope whose server calls itself a twin is accepted.
-- The task's units are converted in `scopegraph/challenge.py` only. The scorer gives nanometres; the workflows use metres.
-- `tests/test_export.py` runs each workflow through LangGraph and through its file, on two copies of a fake microscope, and checks that both make the same calls and give the same outputs. It also loads a file with scopegraph and LangGraph blocked.
+- The task's units are converted in `workflow_server/challenge.py` only. The scorer gives nanometres; the workflows use metres.
+- `tests/test_export.py` runs each workflow through LangGraph and through its file, on two copies of a fake microscope, and checks that both make the same calls and give the same outputs. It also loads a file with workflow_server and LangGraph blocked.
 
 Do not edit the files in `skills/`. Change the workflow or the source and export again.
 
@@ -132,7 +132,7 @@ Do not edit the files in `skills/`. Change the workflow or the source and export
 4. `04_five_workflows_written_by_gemma`: five workflows that gemma4:31b wrote through the MCP server, run again without a model.
 5. `05_the_mcp_server`: the MCP tools, called as the GUI calls them.
 
-Set `SCOPEGRAPH_CONFIG` to your config before you start Jupyter.
+Set `WORKFLOW_SERVER_CONFIG` to your config before you start Jupyter.
 
 ## Safety
 
@@ -146,8 +146,8 @@ pytest
 
 Tests that need a simulator are skipped, and say so, until you give an address:
 
-- `SCOPEGRAPH_TEST_MCP`: the MCP address of an asyncroscopy digital twin.
-- `SCOPEGRAPH_TWIN`: the AutoScript address of an EDMORE twin, such as `127.0.0.1:7524`.
-- `SCOPEGRAPH_TEST_EDMORE`: the MCP address and the AutoScript address of an EDMORE twin, separated by a comma.
+- `WORKFLOW_SERVER_TEST_MCP`: the MCP address of an asyncroscopy digital twin.
+- `WORKFLOW_SERVER_TWIN`: the AutoScript address of an EDMORE twin, such as `127.0.0.1:7524`.
+- `WORKFLOW_SERVER_TEST_EDMORE`: the MCP address and the AutoScript address of an EDMORE twin, separated by a comma.
 
 `benchmarks/score_twin.py` scores workflows with the organisers' scorer for hackathon challenge 3.13. `benchmarks/author_with_model.py` lets a local Ollama model write and run workflows from the requests in `benchmarks/requests*.json`. Results are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).

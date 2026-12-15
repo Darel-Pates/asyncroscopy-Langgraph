@@ -38,7 +38,7 @@ class Author(TextEnum):
 
 
 def default_path() -> Path:
-    return Path(os.environ.get("SCOPEGRAPH_DB") or Path.home() / ".scopegraph" / "workflows.db")
+    return Path(os.environ.get("WORKFLOW_SERVER_DB") or Path.home() / ".workflow_server" / "workflows.db")
 
 
 class Library:

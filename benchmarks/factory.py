@@ -25,10 +25,10 @@ from langgraph.graph import END, START, StateGraph
 sys.path.insert(0, str(Path(__file__).parent))
 from author_with_model import work  # noqa: E402
 
-from scopegraph.challenge import Task  # noqa: E402
-from scopegraph.export import assemble, check_skill  # noqa: E402
-from scopegraph.library import Library  # noqa: E402
-from scopegraph.roles import TextEnum  # noqa: E402
+from workflow_server.challenge import Task  # noqa: E402
+from workflow_server.export import assemble, check_skill  # noqa: E402
+from workflow_server.library import Library  # noqa: E402
+from workflow_server.roles import TextEnum  # noqa: E402
 
 class Status(TextEnum):
     AUTHORING = "authoring"

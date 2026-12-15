@@ -3,11 +3,11 @@ import copy
 import numpy as np
 import pytest
 
-from scopegraph.expressions import evaluate
-from scopegraph.graph import Workflow, run
-from scopegraph.library import Library
-from scopegraph.roles import ScopeError
-from scopegraph.steps import steps
+from workflow_server.expressions import evaluate
+from workflow_server.graph import Workflow, run
+from workflow_server.library import Library
+from workflow_server.roles import ScopeError
+from workflow_server.steps import steps
 
 
 def changed(spec, **nodes):

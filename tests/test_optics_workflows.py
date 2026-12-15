@@ -5,10 +5,10 @@ import numpy as np
 import pytest
 from scipy import ndimage
 
-from scopegraph.graph import Workflow
-from scopegraph.library import Library
-from scopegraph.scope import Scope
-from scopegraph.steps import steps
+from workflow_server.graph import Workflow
+from workflow_server.library import Library
+from workflow_server.scope import Scope
+from workflow_server.steps import steps
 
 
 class OpticsScope(Scope):
@@ -145,10 +145,10 @@ def test_zero_setting_solves_a_turned_pair_and_refuses_a_line():
 
 @pytest.fixture(scope="module")
 def twin():
-    address = os.environ.get("SCOPEGRAPH_TWIN")
+    address = os.environ.get("WORKFLOW_SERVER_TWIN")
     if not address:
-        pytest.skip("set SCOPEGRAPH_TWIN, for example 127.0.0.1:7524")
-    from scopegraph.scope import connect
+        pytest.skip("set WORKFLOW_SERVER_TWIN, for example 127.0.0.1:7524")
+    from workflow_server.scope import connect
     scope = connect("direct", address)
     yield scope
     scope.close()

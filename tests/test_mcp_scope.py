@@ -10,10 +10,10 @@ import tifffile
 from fastmcp import FastMCP
 from fastmcp.tools import ToolResult
 
-from scopegraph.graph import Workflow
-from scopegraph.mcp_scope import McpScope
-from scopegraph.roles import MissingRole, ScopeError
-from scopegraph.scope import connect
+from workflow_server.graph import Workflow
+from workflow_server.mcp_scope import McpScope
+from workflow_server.roles import MissingRole, ScopeError
+from workflow_server.scope import connect
 
 counts = np.arange(64 * 64, dtype="<u2").reshape(64, 64)
 command_roles = {"set_defocus": "optics.focus", "get_defocus": "setting.read", "move_stage": "stage.move", "get_stage": "stage.read",
@@ -287,7 +287,7 @@ def edmore():
 
 
 def test_edmores_own_tools_are_absolute_and_si_here(reach, monkeypatch):
-    monkeypatch.setattr("scopegraph.mcp_scope.is_loopback", lambda host: True)
+    monkeypatch.setattr("workflow_server.mcp_scope.is_loopback", lambda host: True)
     server = edmore()
     scope = reach(server)
     wanted = {"optics.focus": {"defocus_m": -1.5e-6}, "optics.beam_shift": {"x_m": 2e-8, "y_m": -1e-8}, "optics.image_shift": {"x_m": 3e-8, "y_m": 0.0},
@@ -320,17 +320,17 @@ def test_a_visit_to_stem_is_undone(reach):
     assert "acquire.image" in scope.info()["missing"]
 
 
-live = os.environ.get("SCOPEGRAPH_TEST_MCP", "")
+live = os.environ.get("WORKFLOW_SERVER_TEST_MCP", "")
 
 
 @pytest.fixture
 def real():
     if not live:
-        pytest.skip("set SCOPEGRAPH_TEST_MCP to the address of a simulated asyncroscopy MCP server")
+        pytest.skip("set WORKFLOW_SERVER_TEST_MCP to the address of a simulated asyncroscopy MCP server")
     scope = McpScope(live)
     if scope.simulated is not True:
         scope.close()
-        pytest.skip("SCOPEGRAPH_TEST_MCP is not a simulator")
+        pytest.skip("WORKFLOW_SERVER_TEST_MCP is not a simulator")
     yield scope
     scope.close()
 
@@ -388,13 +388,13 @@ def test_live_workflow_runs_end_to_end(real):
     assert real.read("optics.focus")["defocus_m"] == pytest.approx(before)
 
 
-edmore_live = os.environ.get("SCOPEGRAPH_TEST_EDMORE", "")
+edmore_live = os.environ.get("WORKFLOW_SERVER_TEST_EDMORE", "")
 
 
 @pytest.fixture
 def pair():
     if not edmore_live:
-        pytest.skip("set SCOPEGRAPH_TEST_EDMORE to EDMORE's MCP address, a comma, and its twin's host:port")
+        pytest.skip("set WORKFLOW_SERVER_TEST_EDMORE to EDMORE's MCP address, a comma, and its twin's host:port")
     url, address = edmore_live.split(",")
     through, direct = McpScope(url), connect("direct", address)
     yield through, direct
@@ -456,9 +456,9 @@ def test_edmore_live_one_workflow_gives_the_same_on_both(pair):
 
 @pytest.mark.asyncroscopy
 def test_two_runs_take_turns_on_one_microscope():
-    address = os.environ.get("SCOPEGRAPH_TEST_MCP")
+    address = os.environ.get("WORKFLOW_SERVER_TEST_MCP")
     if not address:
-        pytest.skip("SCOPEGRAPH_TEST_MCP is not set")
+        pytest.skip("WORKFLOW_SERVER_TEST_MCP is not set")
     first, second = McpScope(address), McpScope(address)
     before = second.read("optics.focus")["defocus_m"]
     try:

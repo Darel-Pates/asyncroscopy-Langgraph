@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from scopegraph.library import Library
-from scopegraph.roles import roles
-from scopegraph.scope import Scope
+from workflow_server.library import Library
+from workflow_server.roles import roles
+from workflow_server.scope import Scope
 
 
 class BenchScope(Scope):

@@ -15,16 +15,16 @@ from fastmcp import Client, FastMCP
 from mcp.types import ImageContent
 from skimage.io import imsave
 
-from scopegraph import authoring, servers
-from scopegraph.agents import Model, picture
-from scopegraph.graph import entry, run
-from scopegraph.library import Library
-from scopegraph.roles import ScopeError
-from scopegraph.search import Finder, fuse
-from scopegraph.server import make_server
-from scopegraph.servers import Connected
-from scopegraph.steps import steps
-from scopegraph.settings import AgentSettings, SearchSettings, from_raw
+from workflow_server import authoring, servers
+from workflow_server.agents import Model, picture
+from workflow_server.graph import entry, run
+from workflow_server.library import Library
+from workflow_server.roles import ScopeError
+from workflow_server.search import Finder, fuse
+from workflow_server.server import make_server
+from workflow_server.servers import Connected
+from workflow_server.steps import steps
+from workflow_server.settings import AgentSettings, SearchSettings, from_raw
 
 judge = {"name": "focus_judge", "description": "Say if the focus is good enough.", "skill": "Less contrast is better.",
          "inputs": {"image": {"type": "image"}}, "tools": ["optics.focus"],
