@@ -181,7 +181,7 @@ Each request was tried once or twice. This shows that the path works, and is not
 | particle_census | particle_count_mag_100k | Wrong: counts 0 at focus. |
 | image_shift_check | check_image_shift_deflector | Not verifiable: a direct probe of the twin's image shift gave match quality 6.7 to 8.3 at 50000x to 200000x. |
 
-The first five are in `benchmarks/authored/` and run in `notebooks/04_five_workflows_written_by_gemma.ipynb`. Three of those five are fully correct. The others are deterministic but not right, and the table says why. In the first batch the model server refused three tool calls for two requests because Gemma wrote broken JSON; the script now tells the model and lets it try again, and the second batch had no refusals.
+The first five are in `benchmarks/authored/`. Three of those five are fully correct. The others are deterministic but not right, and the table says why. In the first batch the model server refused three tool calls for two requests because Gemma wrote broken JSON; the script now tells the model and lets it try again, and the second batch had no refusals.
 
 ## The shipped workflows after tonight's changes
 

@@ -124,15 +124,9 @@ Do not edit the files in `skills/`. Change the workflow or the source and export
 
 ## Notebooks
 
-`notebooks/` holds five notebooks, saved with their output from the EDMORE twin:
+`notebooks/` goes end to end for the challenge tasks, one notebook per task: `01_tem_autofocus`, `02_eucentric_height`, `03_center_c2_aperture`, `04_find_particles` and `05_raster_count`. In each, a model (Ollama, as in the Angstrom setup, or any OpenAI-compatible API with a key) gets the task in plain words and only the workflow server's tools, writes and runs the workflow, and the organisers' scorer scores the exported skill file on the EDMORE twin. The task's own shipped workflow is taken out of the notebook's library first, so the model has to build it. Each notebook saves a record to `outputs/notebooks/`.
 
-1. `01_tour`: connect, find a workflow, run it.
-2. `02_write_a_workflow`: draft, check, save, run and patch a workflow.
-3. `03_agents_and_graphs_as_nodes`: agents, nested workflows and tools of a server as nodes.
-4. `04_five_workflows_written_by_gemma`: five workflows that gemma4:31b wrote through the MCP server, run again without a model.
-5. `05_the_mcp_server`: the MCP tools, called as the GUI calls them.
-
-Set `WORKFLOW_SERVER_CONFIG` to your config before you start Jupyter.
+Choose the model in the first code cell. Set `TWIN_AUTOSCRIPT` (default `127.0.0.1:7524`) and `MLM3_CHALLENGES` (default `../../MLM3_Challenges`) before you start Jupyter, or edit the same cell.
 
 ## Safety
 
