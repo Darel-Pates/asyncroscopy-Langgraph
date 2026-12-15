@@ -119,6 +119,26 @@ The second line is the organisers' scorer; run it in their repository. Each file
 
 Do not edit the files in `skills/`. Change the workflow or the source and export again.
 
+## Write a checked result receipt
+
+A receipt is the proof behind a score. It holds the organisers' scorer output unchanged, the exact skill file that ran,
+and where both came from. Use the development seeds only: the command refuses 101-105.
+
+```bash
+python -m workflow_server receipt tem_autofocus results/tem_autofocus --challenges ../MLM3_Challenges --seeds 1 2 3 --port 7524
+python -m workflow_server verify-receipt results/tem_autofocus
+```
+
+The folder has `scorer_output.json`, `skill.py`, `provenance.json`, `README.md` and `ro-crate-metadata.json`
+(a Workflow Run RO-Crate with the SHA-256 of every file). The README is made from the two JSON files, never typed.
+`verify-receipt` fails if any of these is true:
+- a file changed after the receipt was written;
+- `skill.py` is not the exported skill named by its hash;
+- the score does not follow from the runs;
+- the README differs from what the JSON files give.
+
+`provenance.json` also records the git commit of both repositories, and whether either had changes that were not committed.
+
 ## Let a model write a task workflow
 
 `benchmarks/factory.py` runs the seven-stage factory of OUTLINE.md for a challenge task. A model writes a workflow through the library server, and the factory exports it. The organisers' scorer then checks the file on development seeds, and the factory sends the results back for repair, up to 8 candidates. A candidate that passes every development seed is frozen and scored once on the holdout seeds 101–105. On 15 December the factory's tem_autofocus, written by Gemma 4 31B, passed all five holdout seeds; see `benchmarks/RESULTS.md`.

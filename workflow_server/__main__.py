@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import signal
 import sys
 from dataclasses import replace
@@ -7,10 +8,10 @@ from pathlib import Path
 from types import FrameType
 from typing import Any, Sequence
 
-from . import authoring, server
+from . import authoring, run_receipts, server
 from .agents import Model
 from .challenge import Task
-from .export import export
+from .export import export, score
 from .graph import run
 from .library import Author, Library
 from .scope import Backend, plain
@@ -131,6 +132,23 @@ def run_workflow(library: Library, args: argparse.Namespace, settings: Settings)
     return 0 if record["status"] == RunStatus.DONE else 1
 
 
+def write_receipt(library: Library, args: argparse.Namespace) -> int:
+    if not args.challenges:
+        print("receipt needs --challenges or MLM3_CHALLENGES: the folder of the MLM3_Challenges repository", file=sys.stderr)
+        return 2
+    workflow = args.workflow or str(args.task)
+    scored = score(Task(args.task), library, workflow, args.challenges, args.port, args.seeds)
+    if "runs" not in scored:
+        print("\n".join(scored.get("problems") or ["the scorer returned no runs"]), file=sys.stderr)
+        return 1
+    folder = run_receipts.write(args.dir, args.task, scored, scored["file"], workflow, scored["export_hash"], args.seeds,
+                                args.challenges, f"127.0.0.1:{args.port}")
+    problems = run_receipts.verify(folder)
+    print((folder / "README.md").read_text(encoding="utf-8"))
+    print("\n".join(problems) or f"{folder} checks out")
+    return 1 if problems else 0
+
+
 def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="workflow_server", description="Microscope workflows that run without a language model.")
     parser.add_argument("--config", help="YAML file that names the servers, the agent model and the library file")
@@ -158,6 +176,15 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     exporting = commands.add_parser("export", help="write standalone skill files for challenge 3.13, one per task")
     exporting.add_argument("dir", nargs="?", default="skills")
     exporting.add_argument("--task", action="append", choices=list(Task), help=f"only these tasks; the default is all {len(Task)}")
+    receipting = commands.add_parser("receipt", help="score one task's exported skill with the organisers' scorer and write a checked receipt")
+    receipting.add_argument("task", choices=list(Task))
+    receipting.add_argument("dir", help="new folder for the receipt")
+    receipting.add_argument("--workflow", default="", help="the workflow to export; the default is the task's own")
+    receipting.add_argument("--challenges", default=os.environ.get("MLM3_CHALLENGES", ""), help="the MLM3_Challenges folder, or MLM3_CHALLENGES")
+    receipting.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3], help="development seeds only; 101-105 are refused")
+    receipting.add_argument("--port", type=port_number, default=7524, help="the port of the TEM twin the scorer uses")
+    verifying = commands.add_parser("verify-receipt", help="check a receipt against its own files; the exit code is 0 only when it checks out")
+    verifying.add_argument("dir")
     teaching = commands.add_parser("hermes", help="write a Hermes skill folder that teaches Hermes these tools")
     teaching.add_argument("dir")
     teaching.add_argument("--url", default=f"http://127.0.0.1:{default_port}/mcp")
@@ -173,6 +200,10 @@ def act(args: argparse.Namespace) -> int:
     if args.command == "hermes":
         print(write_hermes(args.dir, args.url))
         return 0
+    if args.command == "verify-receipt":
+        problems = run_receipts.verify(args.dir)
+        print("\n".join(problems) or f"{args.dir} checks out")
+        return 1 if problems else 0
     settings = chosen(args)
     library = Library(args.db or settings.database or None)
     try:
@@ -182,6 +213,8 @@ def act(args: argparse.Namespace) -> int:
             for report in export(args.dir, [Task(task) for task in args.task or Task], library):
                 print(f"{Path(args.dir) / report.task}.py  workflow {report.workflow} {report.workflow_hash[:12]}  file {report.export_hash[:12]}")
             return 0
+        if args.command == "receipt":
+            return write_receipt(library, args)
         if args.command == "serve":
             server.serve(library, replace(settings, http_port=args.port or settings.http_port))
             return 0
