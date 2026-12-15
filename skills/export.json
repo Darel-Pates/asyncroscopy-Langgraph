@@ -1,0 +1,97 @@
+{
+ "center_c2_aperture": {
+  "export_hash": "a572487449f3439e56ad98599e1378f8b1da8100e874e504004e48fef0ee9afb",
+  "sources": {
+   "scopegraph/challenge.py": "0227cbe3dd2a32cb4e16c588cbfefb1d7431de3db8e592847fa4ac71b57d0b37",
+   "scopegraph/expressions.py": "2656874c3062df6ce4aa11baa1cc1510f70edb8d29cc48d45288480f7f1c00e2",
+   "scopegraph/roles.py": "07e875ef4c3805c340a8439a3b98c1543fb7075766a68fcbeed7f84086a9f02b",
+   "scopegraph/scope.py": "cd81c0571470f691ea97891336cd86edec4b80af8eb78af14fb9ec6d7ed4b7a1",
+   "scopegraph/standalone.py": "890de02c903760d0878f058fdecb04eeb17533d584c853f3bdf90ba2be4a06ad",
+   "scopegraph/steps.py": "b497517504d77bedca5bb220ddd38f67692ae6fb624aebc0968d0823025bd2e0"
+  },
+  "task": "center_c2_aperture",
+  "workflow": "center_c2_aperture",
+  "workflow_hash": "a8776282f0faf9d7063579b5327fc9e37ace0c2d78ca5f9d8d8d01f84db9e0dc",
+  "workflows": [
+   "center_c2_aperture",
+   "eucentric_height",
+   "light_field",
+   "measure_defocus",
+   "rotation_centre"
+  ]
+ },
+ "eucentric_height": {
+  "export_hash": "65d763980765d57250d1b5d4b197557541390e279d1413fda08a260abf560595",
+  "sources": {
+   "scopegraph/challenge.py": "0227cbe3dd2a32cb4e16c588cbfefb1d7431de3db8e592847fa4ac71b57d0b37",
+   "scopegraph/expressions.py": "2656874c3062df6ce4aa11baa1cc1510f70edb8d29cc48d45288480f7f1c00e2",
+   "scopegraph/roles.py": "07e875ef4c3805c340a8439a3b98c1543fb7075766a68fcbeed7f84086a9f02b",
+   "scopegraph/scope.py": "cd81c0571470f691ea97891336cd86edec4b80af8eb78af14fb9ec6d7ed4b7a1",
+   "scopegraph/standalone.py": "890de02c903760d0878f058fdecb04eeb17533d584c853f3bdf90ba2be4a06ad",
+   "scopegraph/steps.py": "b497517504d77bedca5bb220ddd38f67692ae6fb624aebc0968d0823025bd2e0"
+  },
+  "task": "eucentric_height",
+  "workflow": "eucentric_height",
+  "workflow_hash": "698d7e7870f6df0dd3a177d03e02ce6820169372990bf3597c3aa4a807527365",
+  "workflows": [
+   "eucentric_height",
+   "light_field",
+   "measure_defocus"
+  ]
+ },
+ "find_particles": {
+  "export_hash": "5b6795808e2ba97436af67b27128bd9d4b47b84e398dd56ec2cc63f16ea8ce96",
+  "sources": {
+   "scopegraph/challenge.py": "0227cbe3dd2a32cb4e16c588cbfefb1d7431de3db8e592847fa4ac71b57d0b37",
+   "scopegraph/expressions.py": "2656874c3062df6ce4aa11baa1cc1510f70edb8d29cc48d45288480f7f1c00e2",
+   "scopegraph/roles.py": "07e875ef4c3805c340a8439a3b98c1543fb7075766a68fcbeed7f84086a9f02b",
+   "scopegraph/scope.py": "cd81c0571470f691ea97891336cd86edec4b80af8eb78af14fb9ec6d7ed4b7a1",
+   "scopegraph/standalone.py": "890de02c903760d0878f058fdecb04eeb17533d584c853f3bdf90ba2be4a06ad",
+   "scopegraph/steps.py": "b497517504d77bedca5bb220ddd38f67692ae6fb624aebc0968d0823025bd2e0"
+  },
+  "task": "find_particles",
+  "workflow": "find_particles",
+  "workflow_hash": "90626c4dccd13065fe5881829a357ebe64bd6b7f82b9969df6c005fa1e78b85f",
+  "workflows": [
+   "find_particles"
+  ]
+ },
+ "raster_count": {
+  "export_hash": "fe47e3b5486301c6e772ee12ac2fe4de57e1207cb7a22f9f079d9a1f2ec98a8c",
+  "sources": {
+   "scopegraph/challenge.py": "0227cbe3dd2a32cb4e16c588cbfefb1d7431de3db8e592847fa4ac71b57d0b37",
+   "scopegraph/expressions.py": "2656874c3062df6ce4aa11baa1cc1510f70edb8d29cc48d45288480f7f1c00e2",
+   "scopegraph/roles.py": "07e875ef4c3805c340a8439a3b98c1543fb7075766a68fcbeed7f84086a9f02b",
+   "scopegraph/scope.py": "cd81c0571470f691ea97891336cd86edec4b80af8eb78af14fb9ec6d7ed4b7a1",
+   "scopegraph/standalone.py": "890de02c903760d0878f058fdecb04eeb17533d584c853f3bdf90ba2be4a06ad",
+   "scopegraph/steps.py": "b497517504d77bedca5bb220ddd38f67692ae6fb624aebc0968d0823025bd2e0"
+  },
+  "task": "raster_count",
+  "workflow": "raster_count",
+  "workflow_hash": "2932664cd7d4c3c72c5be92de59dd793f5f03cce56a266c7c9dc5dc636e96252",
+  "workflows": [
+   "calibrate_stage",
+   "map_region",
+   "raster_count"
+  ]
+ },
+ "tem_autofocus": {
+  "export_hash": "bf77c5e84e0e94c3d215d82379a51e9bd88fe50647bd7fb0ac5d6da915b9d297",
+  "sources": {
+   "scopegraph/challenge.py": "0227cbe3dd2a32cb4e16c588cbfefb1d7431de3db8e592847fa4ac71b57d0b37",
+   "scopegraph/expressions.py": "2656874c3062df6ce4aa11baa1cc1510f70edb8d29cc48d45288480f7f1c00e2",
+   "scopegraph/roles.py": "07e875ef4c3805c340a8439a3b98c1543fb7075766a68fcbeed7f84086a9f02b",
+   "scopegraph/scope.py": "cd81c0571470f691ea97891336cd86edec4b80af8eb78af14fb9ec6d7ed4b7a1",
+   "scopegraph/standalone.py": "890de02c903760d0878f058fdecb04eeb17533d584c853f3bdf90ba2be4a06ad",
+   "scopegraph/steps.py": "b497517504d77bedca5bb220ddd38f67692ae6fb624aebc0968d0823025bd2e0"
+  },
+  "task": "tem_autofocus",
+  "workflow": "tem_autofocus",
+  "workflow_hash": "8e46cdf0d1e05d51eee46b4c384196818ec401587c7dc6c6812be1ccf658034b",
+  "workflows": [
+   "light_field",
+   "measure_defocus",
+   "tem_autofocus"
+  ]
+ }
+}
