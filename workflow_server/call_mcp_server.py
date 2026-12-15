@@ -90,8 +90,12 @@ class Link:
  token: str | None = None, timeout: float = 60.0) -> None:
         self.url, self.timeout = url, timeout
         self.headers, self.renewing = Headers(token), None
-        way = SSETransport if str(url).endswith("/sse") else StreamableHttpTransport
-        self.client = Client(way(url, auth=self.headers) if isinstance(url, str) else url)
+        if not isinstance(url, str):
+            self.clients = [Client(url)]
+        else:  # a server that rejects streamable HTTP, such as an SSE server at /mcp, is tried again over SSE
+            ways = [SSETransport] if url.endswith("/sse") else [StreamableHttpTransport, SSETransport]
+            self.clients = [Client(way(url, auth=self.headers)) for way in ways]
+        self.client = self.clients[0]
         self.loop = asyncio.new_event_loop()
         self.leave = asyncio.Event()
         self.thread = threading.Thread(target=self.loop.run_forever, name="mcp link", daemon=True)
@@ -109,13 +113,19 @@ class Link:
             raise
 
     async def _hold(self, ready: Future) -> None:
-        try:
-            async with self.client:
-                ready.set_result(None)
-                await self.leave.wait()
-        except Exception as problem:
-            if not ready.done():
-                ready.set_exception(problem)
+        first: Exception | None = None
+        for client in self.clients:
+            try:
+                async with client:
+                    self.client = client
+                    ready.set_result(None)
+                    await self.leave.wait()
+                return
+            except Exception as problem:
+                if ready.done():
+                    return
+                first = first or problem
+        ready.set_exception(first)
 
     def _wait(self, future: Future, what: str, limit: float, doubt: str = "", stop: Event | None = None) -> Any:
         end = time.monotonic() + limit
