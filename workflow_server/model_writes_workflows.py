@@ -11,7 +11,11 @@ from .roles import ScopeError
 
 rules = ("You work with a microscope workflow library through tools. A workflow is a graph that runs without you. "
          "Use the tools for every fact; never guess a name. When a tool reports problems, fix them and try again. "
-         "Finish with a short plain report of what you made and what the run returned, including any failure.")
+         "A run that is done only ran without an error; it has not met the user's goal until its outputs show it. "
+         "Before you report, find the success criterion in the request and compare each output with it, in the same unit: "
+         "outputs are in metres, radians and seconds, and 1e-6 m is 1 micrometre, 1e-9 m is 1 nanometre. "
+         "If an output misses the criterion, the task is not done: fix the workflow and run it again. "
+         "Finish with a short plain report of what you made, what the run returned, and whether it meets the criterion, with the numbers.")
 broken = ("Your last tool call was not valid JSON, so it never reached the tool. Write it again with less in one call: "
           "create the workflow with its first few nodes and edges, then add the rest with draft_workflow action patch.")
 
