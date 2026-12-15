@@ -17,7 +17,7 @@ from .scope import Backend, plain
 from .search import Finder
 from .servers import Connected
 from .settings import Settings, default_port, read_settings, server_settings
-from .standalone import RunStatus, TraceEntry
+from .runner import RunStatus, TraceEntry
 
 hermes_head = """---
 name: microscope-skills

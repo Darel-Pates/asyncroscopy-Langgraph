@@ -8,11 +8,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from workflow_server.settings import read_settings
 from startup_scripts.config_schema import Column, Rows, Setting, configs
-from startup_scripts.process_manager import Program, launcher_main, say
+from startup_scripts.processes import Program, launcher_main, say
 
 TITLE = "Workflow server"
-LAUNCHER = "startup_scripts/run_workflow_server.py"
-DEFAULT_CONFIG = configs / "workflows_mcp.yaml"
+LAUNCHER = "startup_scripts/start_server.py"
+DEFAULT_CONFIG = configs / "default.yaml"
 SETTINGS = [
     Setting("mcp.name", label="Server name"),
     Setting("mcp.http_host", label="HTTP host", help="127.0.0.1 keeps the server on this computer"),
@@ -79,7 +79,7 @@ def describe(path, config, show):
             say("Connected servers: none")
     program = Program("workflow server", [sys.executable, "-m", "workflow_server", "--config", str(path), "serve"],
                       config.http_port, local_host(config.http_host), log=False)
-    return f"run_workflow_server_{config.http_port}", [program], f"Workflow server ready at {address}"
+    return f"start_server_{config.http_port}", [program], f"Workflow server ready at {address}"
 
 
 def main(argv=None):

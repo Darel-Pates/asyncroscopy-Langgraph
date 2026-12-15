@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, 
                                QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from startup_scripts.config_schema import configs, from_text, get_path, project, read_yaml, set_path, to_text, working, write_yaml, yaml_text
-from startup_scripts.process_manager import environment, own_group, stop_tree
+from startup_scripts.processes import environment, own_group, stop_tree
 
 style = """
 QPushButton { padding: 6px 14px; }
@@ -25,7 +25,7 @@ QPlainTextEdit#output { background: #0b0f14; color: #c9d1d9; }
 grey, green, red = "#6e7781", "#1a7f37", "#cf222e"
 
 
-class ScriptGui(QMainWindow):
+class ScriptWindow(QMainWindow):
     printed = Signal(str)
     ended = Signal(int)
 

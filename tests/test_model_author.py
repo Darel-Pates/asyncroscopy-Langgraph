@@ -4,7 +4,7 @@ import anyio
 from conftest import BenchScope
 
 from workflow_server import server as serving
-from workflow_server.author import Author, broken
+from workflow_server.model_author import Author, broken
 from workflow_server.roles import ScopeError
 from workflow_server.settings import AgentSettings, from_raw
 

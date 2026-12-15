@@ -24,7 +24,7 @@ The second line adds the workflow server window. The third adds what the noteboo
 
 ## Configure
 
-A YAML file names the servers to connect to, which one is the microscope, and the models. `configs/workflows_mcp.yaml` is an example:
+A YAML file names the servers to connect to, which one is the microscope, and the models. `configs/default.yaml` is an example:
 
 ```yaml
 mcp: {name: workflow_server, http_host: 127.0.0.1, http_port: 8006}
@@ -50,10 +50,10 @@ search: {model: nomic-embed-text}
 Start the microscope first, from its own repository: the EDMORE twin (`python -m tem_twin3` in EDMORE's `vendor/talos-twin`, AutoScript on port 7524), a real instrument, or asyncroscopy's MCP server. This repository does not start them. Then:
 
 ```
-python startup_scripts/run_workflow_server.py --yaml configs/workflows_mcp.yaml
+python startup_scripts/start_server.py --yaml configs/default.yaml
 ```
 
-It starts the workflow MCP server at `http://127.0.0.1:8006/mcp`. `startup_guis/workflow_server_gui.py` does the same in a window: it edits the config, starts and stops the server, and shows the connected servers and their roles.
+It starts the workflow MCP server at `http://127.0.0.1:8006/mcp`. `startup_guis/server_window.py` does the same in a window: it edits the config, starts and stops the server, and shows the connected servers and their roles.
 
 ## Use it from the GUI
 
@@ -72,7 +72,7 @@ Angstrom also calls `set_connected_servers` with the servers that are connected 
 ```python
 from workflow_server import Connected, Library, Model, read_settings
 
-settings = read_settings("configs/workflows_mcp.yaml")
+settings = read_settings("configs/default.yaml")
 library = Library()
 scope = Connected(settings, library)
 record = library.workflow("tem_autofocus").run(scope)
@@ -82,9 +82,9 @@ scope.close()
 ```
 
 ```
-workflow_server --config configs/workflows_mcp.yaml find bring the image into focus
-workflow_server --config configs/workflows_mcp.yaml run tem_autofocus
-workflow_server --config configs/workflows_mcp.yaml serve
+workflow_server --config configs/default.yaml find bring the image into focus
+workflow_server --config configs/default.yaml run tem_autofocus
+workflow_server --config configs/default.yaml serve
 ```
 
 The database is `~/.workflow_server/workflows.db`, or `WORKFLOW_SERVER_DB`. It keeps every version of every workflow, every run, and the fixes that worked.
@@ -110,7 +110,7 @@ workflow_server export skills
 python -m mlm3.skills skills --seeds 5
 ```
 
-The second line is the organisers' scorer; run it in their repository. Each file holds the workflow's JSON, the library's roles, expressions and steps, the direct AutoScript scope and `standalone.Runner`, which runs a workflow without LangGraph. The files are copied together in a fixed order, and nothing in them is written by a model. `skills/export.json` lists the hash of each file and of each source.
+The second line is the organisers' scorer; run it in their repository. Each file holds the workflow's JSON, the library's roles, expressions and steps, the direct AutoScript scope and `runner.Runner`, which runs a workflow without LangGraph. The files are copied together in a fixed order, and nothing in them is written by a model. `skills/export.json` lists the hash of each file and of each source.
 
 - Agents and tools of other servers are refused, because a skill file runs alone.
 - Only a microscope whose server calls itself a twin is accepted.
@@ -145,4 +145,4 @@ Tests that need a simulator are skipped, and say so, until you give an address:
 - `WORKFLOW_SERVER_TWIN`: the AutoScript address of an EDMORE twin, such as `127.0.0.1:7524`.
 - `WORKFLOW_SERVER_TEST_EDMORE`: the MCP address and the AutoScript address of an EDMORE twin, separated by a comma.
 
-`benchmarks/score_twin.py` scores workflows with the organisers' scorer for hackathon challenge 3.13. `benchmarks/author_with_model.py` lets a model (Ollama, or an OpenAI-compatible API with `--url` and `--key-env`) write and run workflows from the requests in `benchmarks/requests*.json`. Results are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
+`benchmarks/score.py` scores workflows with the organisers' scorer for hackathon challenge 3.13. `benchmarks/write_with_model.py` lets a model (Ollama, or an OpenAI-compatible API with `--url` and `--key-env`) write and run workflows from the requests in `benchmarks/requests*.json`. Results are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).

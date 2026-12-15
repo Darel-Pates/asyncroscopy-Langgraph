@@ -12,7 +12,7 @@ from .graph import SKILL, Entry, Shelf, entry, name_rule
 from .roles import TextEnum
 from .scope import plain
 from .search import common, words
-from .standalone import NodeKind, RunRecord, RunStatus, Spec
+from .runner import NodeKind, RunRecord, RunStatus, Spec
 
 shipped = Path(__file__).parent / "workflows"
 tables = """

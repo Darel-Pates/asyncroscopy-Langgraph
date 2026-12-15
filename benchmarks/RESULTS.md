@@ -23,7 +23,7 @@ The final files have these hashes (`skills/export.json`): tem_autofocus 007b6037
 
 ## Gemma 4 31B writes the five challenge workflows
 
-Each request (`benchmarks/requests_tasks.json`) gave the goal, the success limit and the input and output names, but not the method. The model worked through the library's MCP server, one server per twin (`configs/author_edmore.yaml`, `configs/author_asyncroscopy.yaml`). It could use only roles, steps and saved workflows.
+Each request (`benchmarks/requests_tasks.json`) gave the goal, the success limit and the input and output names, but not the method. The model worked through the library's MCP server, one server per twin (`configs/edmore_twin.yaml`, `configs/asyncroscopy_mcp.yaml`). It could use only roles, steps and saved workflows.
 
 - **asyncroscopy twin:** the three TEM tasks were refused before anything ran, because that twin has no camera, beam tilt, magnification, C2 intensity or aperture role. find_particles and raster_count ran after two library fixes (below), but both counted 0. The model used the twin's default 200 nm field instead of the 3 um asked for, and its raster_count passed whole tile objects as stage centres.
 - **EDMORE twin, through direct AutoScript:** all five saved workflows ran twice without the model. Scored against ground truth on seeds 3201–3205, all five failed every seed.
@@ -118,7 +118,7 @@ An agent node may now name a skill: `{"agent": "coordinator", "skill": "check_de
   - Skills hidden in views.
   - Several hints.
 - Every function in `workflow_server` has type hints. Fixed sets are TextEnums: NodeKind, RunStatus (now with REFUSED), ValueType, Backend, Task, Tone, Extreme, ServerState, Origin, Action, FoundKind and Author.
-- `standalone.Runner` holds the run logic; `graph.Job` overrides five small hooks. The offline suite: 216 passed, 11 skipped (the 11 need simulators).
+- `runner.Runner` holds the run logic; `graph.Job` overrides five small hooks. The offline suite: 216 passed, 11 skipped (the 11 need simulators).
 
 # Results, 14 December 2026 (earlier)
 
@@ -126,7 +126,7 @@ All runs used simulators. No real microscope was used.
 
 ## Challenge 3.13 tasks
 
-Scored with the organisers' scorer (`MLM3_Challenges` 7043f1d, `EDMORE` 82263a1) on seeds 2001 to 2020, run once, through `benchmarks/score_twin.py`. The skills were developed on seeds 1 to 20 and checked on 101 to 110 before this.
+Scored with the organisers' scorer (`MLM3_Challenges` 7043f1d, `EDMORE` 82263a1) on seeds 2001 to 2020, run once, through `benchmarks/score.py`. The skills were developed on seeds 1 to 20 and checked on 101 to 110 before this.
 
 | Task | Passed | Mean time | Score | Worst result | Limit |
 |---|---|---|---|---|---|
@@ -150,7 +150,7 @@ The same difference affects raster_count and grows while a simulator is used. De
 
 ## Gemma 4 31B
 
-`gemma4:31b` (Q4_K_M) ran in Ollama with a 32768 token context and used only the library server's tools, through `benchmarks/author_with_model.py`.
+`gemma4:31b` (Q4_K_M) ran in Ollama with a 32768 token context and used only the library server's tools, through `benchmarks/write_with_model.py`.
 
 | Request | Backend | What happened |
 |---|---|---|
@@ -166,7 +166,7 @@ Each request was tried once or twice. This shows that the path works, and is not
 
 ## Gemma 4 31B writes five workflows by itself
 
-`benchmarks/author_with_model.py` gave `gemma4:31b` each request in `benchmarks/requests.json` and `benchmarks/requests_unseen.json` and only the tools of the workflow_server MCP server. The twin was EDMORE's, through its MCP server, with its `twin_*` answer tools hidden. Nothing in the library was written for these requests. Each saved workflow was then run twice more with no model. All ten were written, saved, and gave the same result in both reruns. Reading each one against its request:
+`benchmarks/write_with_model.py` gave `gemma4:31b` each request in `benchmarks/requests.json` and `benchmarks/requests_unseen.json` and only the tools of the workflow_server MCP server. The twin was EDMORE's, through its MCP server, with its `twin_*` answer tools hidden. Nothing in the library was written for these requests. Each saved workflow was then run twice more with no model. All ten were written, saved, and gave the same result in both reruns. Reading each one against its request:
 
 | Request | Workflow | Verdict |
 |---|---|---|

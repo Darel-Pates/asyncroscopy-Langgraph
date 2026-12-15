@@ -12,8 +12,8 @@ import yaml
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from startup_scripts import config_schema, run_workflow_server
-from startup_scripts.process_manager import answers, clean_up, identity, own_group, stop_tree
+from startup_scripts import config_schema, start_server
+from startup_scripts.processes import answers, clean_up, identity, own_group, stop_tree
 
 
 def workflow_config(folder, port, **more):
@@ -24,7 +24,7 @@ def workflow_config(folder, port, **more):
 
 
 def launch(path, *extra):
-    return subprocess.Popen([sys.executable, "-u", run_workflow_server.__file__, "--yaml", str(path), *extra], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    return subprocess.Popen([sys.executable, "-u", start_server.__file__, "--yaml", str(path), *extra], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, **own_group())
 
 
@@ -45,9 +45,9 @@ def wait_closed(*ports):
 
 
 def test_bad_config_exits_without_starting(tmp_path, capsys):
-    assert run_workflow_server.main(["--yaml", str(tmp_path / "missing.yaml")]) == 1
+    assert start_server.main(["--yaml", str(tmp_path / "missing.yaml")]) == 1
     assert "Config error: there is no config file" in capsys.readouterr().out
-    assert run_workflow_server.main(["--yaml", str(workflow_config(tmp_path, 7631, mcp={"http_host": "0.0.0.0"}))]) == 1
+    assert start_server.main(["--yaml", str(workflow_config(tmp_path, 7631, mcp={"http_host": "0.0.0.0"}))]) == 1
     assert "no login" in capsys.readouterr().out
 
 
@@ -60,7 +60,7 @@ def test_the_server_starts_and_stops(tmp_path):
     assert [line for line in lines if line.startswith("Stopp")] == ["Stopping workflow server", "Stopped"]
     assert process.wait(20) == 0
     wait_closed(7635)
-    assert not (config_schema.working / "run_workflow_server_7635.json").exists()
+    assert not (config_schema.working / "start_server_7635.json").exists()
 
 
 def test_a_used_port_is_refused_and_its_owner_is_left_alone(tmp_path):
@@ -87,15 +87,15 @@ def test_a_vanished_parent_stops_the_server(tmp_path):
 
 def test_cleanup_stops_only_what_a_crashed_launcher_recorded():
     config_schema.working.mkdir(parents=True, exist_ok=True)
-    state = config_schema.working / "run_workflow_server_7645.json"
+    state = config_schema.working / "start_server_7645.json"
     ours, other = (subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], **own_group()) for _ in range(2))
     try:
         state.write_text(json.dumps({"launcher": identity(os.getpid()), "children": [identity(ours.pid)]}), encoding="utf-8")
         with pytest.raises(RuntimeError, match="already running"):
-            clean_up("run_workflow_server_7645")
+            clean_up("start_server_7645")
         assert ours.poll() is None
         state.write_text(json.dumps({"launcher": [os.getpid(), 0], "children": [identity(ours.pid), [other.pid, 0]]}), encoding="utf-8")
-        assert clean_up("run_workflow_server_7645") >= 1
+        assert clean_up("start_server_7645") >= 1
         assert ours.wait(10) is not None and other.poll() is None
     finally:
         state.unlink(missing_ok=True)
@@ -118,8 +118,8 @@ def pump(qt, done):
 
 
 def test_mcp_window_edits_the_connected_servers(qt):
-    from startup_guis.workflow_server_gui import WorkflowServerGui
-    window = WorkflowServerGui()
+    from startup_guis.server_window import ServerWindow
+    window = ServerWindow()
     assert window.validity.text() == "Config is valid"
     window.add_row("second_twin")
     row = next(row for row in range(window.table.rowCount()) if window.table.item(row, 0).text() == "second_twin")
@@ -141,8 +141,8 @@ def test_mcp_window_edits_the_connected_servers(qt):
 
 
 def test_window_starts_the_server_and_closing_it_stops_it(qt, tmp_path):
-    from startup_guis.workflow_server_gui import WorkflowServerGui
-    window = WorkflowServerGui(workflow_config(tmp_path, 7650))
+    from startup_guis.server_window import ServerWindow
+    window = ServerWindow(workflow_config(tmp_path, 7650))
     window.start()
     pump(qt, lambda: window.badge.text() == "running")
     assert answers("127.0.0.1", 7650) and not window.start_button.isEnabled()

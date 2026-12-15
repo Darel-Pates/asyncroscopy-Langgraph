@@ -7,7 +7,7 @@ from pathlib import Path
 from fastmcp import Client
 
 from workflow_server.agents import Model
-from workflow_server.author import Author, reply_text
+from workflow_server.model_author import Author, reply_text
 from workflow_server.settings import AgentSettings
 
 async def again(options, calls):

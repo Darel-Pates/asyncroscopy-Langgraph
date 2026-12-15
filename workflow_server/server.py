@@ -20,7 +20,7 @@ from .scope import Scope, plain
 from .search import Finder
 from .servers import Connected
 from .settings import Settings
-from .standalone import Names, RunStatus, TraceEntry
+from .runner import Names, RunStatus, TraceEntry
 
 longest_wait = 100.0
 Object = Annotated[Any, WithJsonSchema({"type": "object"})]

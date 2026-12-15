@@ -23,7 +23,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 sys.path.insert(0, str(Path(__file__).parent))
-from author_with_model import author as make_author  # noqa: E402
+from write_with_model import author as make_author  # noqa: E402
 
 from workflow_server.challenge import Task  # noqa: E402
 from workflow_server.export import assemble, check_skill  # noqa: E402
