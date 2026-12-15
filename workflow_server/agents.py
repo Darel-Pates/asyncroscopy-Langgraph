@@ -12,6 +12,7 @@ from imageio.v3 import imwrite
 from skimage.transform import resize
 
 from .expressions import Names
+from .learn_from_corrections import Corrections
 from .roles import Rule, Rules, ScopeError, Stopped, ValueType, check_args, roles
 from .scope import plain
 from .save_training_data import TrainingLog, openai_messages
@@ -173,6 +174,7 @@ def converse(job: "Job", agent: "Agent", inputs: Names) -> Names:
                 {"role": "user", "content": f"{agent.spec['description']}\n\nInputs: {json.dumps(plain(inputs), ensure_ascii=False)}",
                  "images": [picture(image) for image in images_in(inputs)]}]
     turns = agent.spec.get("max_turns") or job.model.settings.max_turns
+    corrections = Corrections()
     for turn in range(turns):
         text, calls = job.model.ask(name, messages, functions, job)
         messages.append({"role": "assistant", "content": text, "calls": calls})
@@ -187,9 +189,13 @@ def converse(job: "Job", agent: "Agent", inputs: Names) -> Names:
                     return check_args("answer", given, agent.answer)
                 got = attempt(job, agent, offered, call, turn)
                 seen, said = images_in(got)[:4], json.dumps(plain(got), ensure_ascii=False)
+                lesson = corrections.worked(call["name"], call["args"])
+                if lesson:
+                    agent.book.add_lesson(agent.name, *lesson)
             except (Stopped, GaveUp):
                 raise
             except (ScopeError, ValueError) as problem:
+                corrections.refused_call(call["name"], call["args"], problem)
                 said = f"error: {problem}"
             messages.append({"role": "tool", "tool": call["name"], "id": call["id"], "content": said[:longest_reply]})
             if seen:
