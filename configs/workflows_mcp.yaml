@@ -1,0 +1,17 @@
+mcp:
+  name: scopegraph
+  http_host: 127.0.0.1
+  http_port: 8006
+microscope: edmore_twin
+servers:
+  edmore_twin:
+    url: http://127.0.0.1:8010/mcp
+    exclude: ["twin_*"]
+  asyncroscopy_twin:
+    url: http://127.0.0.1:8200/mcp
+    enabled: false
+app: ""
+agent:
+  model: gemma4:31b
+search:
+  model: nomic-embed-text
