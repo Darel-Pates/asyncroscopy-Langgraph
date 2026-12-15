@@ -20,6 +20,8 @@ import inspect
 import json
 import re
 import symtable
+import sys
+import tempfile
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
@@ -240,3 +242,22 @@ def export(folder: str | Path = "skills", tasks: list[Task] | None = None, libra
     known.update({str(report.task): asdict(report) for report in reports})
     index.write_text(json.dumps(known, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     return reports
+
+
+def score(task: Task, library: Library, name: str, challenges: str | Path, port: int = 7524, seeds: range = range(1, 4)) -> dict:
+    """Export workflow name as the task's skill file and score that file with the organisers' scorer, on the twin at port.
+
+    challenges is the folder of the MLM3_Challenges repository. Keep to the development seeds; 101-105 are the holdout."""
+    if any(seed >= 101 for seed in seeds):
+        raise ValueError("seeds 101-105 are the holdout; score candidates on the development seeds")
+    text, report = assemble(task, library, name)
+    problems = check_skill(text)
+    if problems:
+        return {"score": 0.0, "success_rate": 0.0, "problems": problems, "export_hash": report.export_hash}
+    folder = Path(tempfile.mkdtemp(prefix="skill_"))
+    (folder / f"{task}.py").write_text(text, encoding="utf-8", newline="\n")
+    if str(challenges) not in sys.path:
+        sys.path.insert(0, str(challenges))
+    from mlm3 import skills
+    got = skills.evaluate(str(folder), seeds, [str(task)], port)["tasks"][str(task)]
+    return {**got, "export_hash": report.export_hash, "file": str(folder / f"{task}.py")}
