@@ -150,4 +150,4 @@ Tests that need a simulator are skipped, and say so, until you give an address:
 - `WORKFLOW_SERVER_TWIN`: the AutoScript address of an EDMORE twin, such as `127.0.0.1:7524`.
 - `WORKFLOW_SERVER_TEST_EDMORE`: the MCP address and the AutoScript address of an EDMORE twin, separated by a comma.
 
-`benchmarks/score_twin.py` scores workflows with the organisers' scorer for hackathon challenge 3.13. `benchmarks/author_with_model.py` lets a local Ollama model write and run workflows from the requests in `benchmarks/requests*.json`. Results are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
+`benchmarks/score_twin.py` scores workflows with the organisers' scorer for hackathon challenge 3.13. `benchmarks/author_with_model.py` lets a model (Ollama, or an OpenAI-compatible API with `--url` and `--key-env`) write and run workflows from the requests in `benchmarks/requests*.json`. Results are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).

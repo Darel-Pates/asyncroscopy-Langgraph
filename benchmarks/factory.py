@@ -23,7 +23,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 sys.path.insert(0, str(Path(__file__).parent))
-from author_with_model import work  # noqa: E402
+from author_with_model import author as make_author  # noqa: E402
 
 from workflow_server.challenge import Task  # noqa: E402
 from workflow_server.export import assemble, check_skill  # noqa: E402
@@ -76,10 +76,9 @@ class Factory:
                      f"anything. Development results:\n{json.dumps(state.get('problems') or state.get('development'), indent=1)[:4000]}\n"
                      f"Save the fixed workflow as {name}.")
         began = time.time()
-        talk = asyncio.run(work(self.options, text))
-        calls = talk["calls"]
-        entry = {"attempt": attempt, "name": name, "seconds": round(time.time() - began, 1), "tool_calls": len(calls),
-                 "summary": (talk["messages"][-1].get("content") or "")[:600]}
+        talk = asyncio.run(make_author(self.options).write(text))
+        entry = {"attempt": attempt, "name": name, "seconds": round(time.time() - began, 1), "tool_calls": len(talk["calls"]),
+                 "summary": talk["report"][:600]}
         return {"attempt": attempt, "name": name, "history": [*state["history"], entry]}
 
     def validate(self, state: Campaign) -> Campaign:
@@ -212,11 +211,11 @@ def main() -> None:
     parser.add_argument("--twin-dir", default="", help="folder to start the twin in")
     parser.add_argument("--out", default="outputs/factory")
     parser.add_argument("--model", default="gemma4:31b")
-    parser.add_argument("--ollama", default="http://127.0.0.1:11434")
+    parser.add_argument("--url", default="http://127.0.0.1:11434", help="Ollama, or an OpenAI-compatible API ending in /v1")
+    parser.add_argument("--key-env", default="", help="environment variable that holds the API key")
     parser.add_argument("--turns", type=int, default=30)
     parser.add_argument("--context", type=int, default=32768)
     parser.add_argument("--reply-limit", type=int, default=12000)
-    parser.add_argument("--seed", type=int, default=1)
     options = parser.parse_args()
     factory = Factory(options)
     graph = factory.graph()

@@ -72,7 +72,7 @@ class Model:
 
     def ask(self, name: str, messages: list[Message], tools: list[dict[str, Any]], job: "Job") -> tuple[str, list[Call]]:
         limit = min(self.settings.timeout_s, job.left())
-        future = self.worker.submit(self._native if self.native else self._open, name, messages, tools, limit)
+        future = self.worker.submit(self.chat, name, messages, tools, limit)
         while True:
             try:
                 return future.result(0.2)
@@ -83,6 +83,10 @@ class Model:
                     raise Stopped("the run was stopped while the model was thinking") from None
             except httpx2.HTTPError as problem:
                 raise ScopeError(f"the model {name} at {self.settings.url} did not answer: {str(problem) or type(problem).__name__}") from problem
+
+    def chat(self, name: str, messages: list[Message], tools: list[dict[str, Any]], limit: float) -> tuple[str, list[Call]]:
+        """One turn: the model's text and its tool calls, from Ollama's own API or from an OpenAI-compatible /v1 API."""
+        return (self._native if self.native else self._open)(name, messages, tools, limit)
 
     def _post(self, path: str, body: dict[str, Any], limit: float) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {self.secret}"} if self.secret else {}
