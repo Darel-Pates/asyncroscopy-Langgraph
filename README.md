@@ -31,14 +31,15 @@ mcp: {name: workflow_server, http_host: 127.0.0.1, http_port: 8006}
 microscope: autoscript
 servers:
   autoscript: {autoscript: "127.0.0.1:7524"}
-  edmore_mcp: {url: "http://127.0.0.1:8010/mcp", exclude: ["twin_*"], enabled: false}
-  asyncroscopy_mcp: {url: "http://127.0.0.1:8200/mcp", enabled: false}
+  edmore_mcp: {url: "http://127.0.0.1:8010/mcp", exclude: ["twin_*"]}
+  asyncroscopy_mcp: {url: "http://127.0.0.1:8200/mcp"}
+  pytemlib: {url: "http://127.0.0.1:8003/mcp"}
 app: ""
 agent: {model: gemma4:31b}
 search: {model: nomic-embed-text}
 ```
 
-- `servers`: an AutoScript microscope or simulator by `autoscript: HOST:PORT`, or MCP servers by `url`. AutoScript directly is the fastest, because each role is one call. The MCP servers of EDMORE and asyncroscopy give the same workflows through their tools. `exclude` hides tools by name. `token_env` names an environment variable that holds a token.
+- `servers`: an AutoScript microscope or simulator by `autoscript: HOST:PORT`, or MCP servers by `url`. AutoScript directly is the fastest, because each role is one call. The MCP servers of EDMORE and asyncroscopy give the same workflows through their tools. Every server listed is connected when it is running and skipped when it is not, and the next call tries again; `enabled: false` leaves one out. `exclude` hides tools by name. `token_env` names an environment variable that holds a token.
 - `microscope`: the server whose tools become the roles. The tools of a second microscope are not offered, so one workflow cannot drive two instruments.
 - `app`: the Angstrom database. When it is set, the servers saved in Angstrom are connected too.
 - `agent`: the model for agent nodes. A `url` that ends in `/v1` is an OpenAI-compatible server; the default is Ollama on this computer. `key_env` names the variable that holds a key.
