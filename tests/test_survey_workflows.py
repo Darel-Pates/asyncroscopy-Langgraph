@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from scipy import ndimage
 
+from conftest import workbench
 from workflow_server.library import Library
 from workflow_server.scope import Scope, connect
 from workflow_server.steps import steps
@@ -16,7 +17,7 @@ names = ["calibrate_stage", "find_particles", "focus_sweep", "map_region", "part
 
 @pytest.fixture(scope="module")
 def shipped(tmp_path_factory):
-    book = Library(tmp_path_factory.mktemp("survey") / "library.db")
+    book = workbench(tmp_path_factory.mktemp("survey") / "library.db")
     yield book
     book.close()
 

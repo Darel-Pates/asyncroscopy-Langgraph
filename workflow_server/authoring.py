@@ -11,6 +11,7 @@ from .search import Finder, Item
 from .walk_workflow import RunRecord, RunStatus, Spec
 from .steps import steps
 from .tools import Card, tool_inputs
+from . import units
 
 
 class Action(TextEnum):
@@ -143,9 +144,17 @@ def items(library: Library) -> list[Item]:
     return found
 
 
+def proven(library: Library, name: str) -> str:
+    """How a workflow was proven, or that it is a draft that no judge has passed."""
+    proof = library.proof(name)
+    if not proof:
+        return "no: a draft, not yet passed cleanly on every seed of a task"
+    return f"as the skill for {proof['task']}: {proof['found']}" if proof["via"] == name else f"inside {proof['via']}, proven for {proof['task']}"
+
+
 def entry_card(library: Library, row: Row, here: Here) -> Reply:
     spec = row["spec"]
-    card = {"name": row["name"], "summary": spec["description"], "status": "shipped", "inputs": spec.get("inputs") or {},
+    card = {"name": row["name"], "summary": spec["description"], "status": row["author"], "proven": proven(library, row["name"]), "inputs": spec.get("inputs") or {},
             "outputs": spec.get("answer") or list(spec.get("outputs") or {}), "can_run": None}
     try:
         one = entry(spec, library)
@@ -190,6 +199,21 @@ def show_item(library: Library, item: Item, here: Here) -> Reply:
     return tool_card(item["card"], here["tools"] if here else None)
 
 
+def fitted_first(query: str, ranked: list[Item]) -> list[Item]:
+    """Of the top three workflows and agents, the first whose length inputs take exactly the lengths in the request goes first."""
+    runs = [item for item in ranked if item["kind"] in (FoundKind.WORKFLOW, FoundKind.AGENT)][:3]
+    best = next((item for item in runs if units.fit(query, item["row"]["spec"].get("inputs") or {}) is not None), None)
+    return ranked if best is None or best is runs[0] else [best] + [item for item in ranked if item is not best]
+
+
+def with_request(card: Reply, item: Item, query: str) -> Reply:
+    """A workflow card gets the inputs read from the request, in metres, when they fit it."""
+    if item["kind"] not in (FoundKind.WORKFLOW, FoundKind.AGENT) or not query:
+        return card
+    found = units.fit(query, item["row"]["spec"].get("inputs") or {})
+    return {**card, "inputs_from_request": found} if found else card
+
+
 def find(library: Library, finder: Finder, query: str = "", kind: str = "", limit: int = 10, here: Here = None) -> Reply:
     kind = str(kind or "").strip().lower().rstrip("s")
     if kind and kind not in list(FoundKind):
@@ -213,7 +237,7 @@ def find(library: Library, finder: Finder, query: str = "", kind: str = "", limi
     chosen, how = [item for word in asked for item in by_name[word]], "by name"
     if not asked or len(asked) < len(re.split(r"[\s,]+", query)):
         order, how = finder.rank(query, everything)
-        ranked = [everything[i] for i in order if everything[i] not in chosen]
+        ranked = fitted_first(query, [everything[i] for i in order if everything[i] not in chosen])
         sure = [item for kinds, places in shares for item in [one for one in ranked if one["kind"] in kinds][:places]]
         room = max(0, limit - len(chosen) - len(sure))
         others = [item for item in ranked if item not in sure][:room]
@@ -222,13 +246,16 @@ def find(library: Library, finder: Finder, query: str = "", kind: str = "", limi
         return fail(f"nothing matches {query!r}", f"search again in other words, or leave the query empty to list all names. Search was {how}")
     reply = {"ok": True, "best": [f"{item['kind']} {item['name']}" for item in chosen], "search": how}
     for word in FoundKind:
-        shown = [show_item(library, item, here) for item in chosen if item["kind"] == word]
+        shown = [with_request(show_item(library, item, here), item, query) for item in chosen if item["kind"] == word]
         if shown or word is FoundKind.WORKFLOW:
             reply[f"{word}s"] = shown
     lessons = library.lessons(text=query)[:3]
     if lessons:
         reply["lessons"] = lessons
-    reply["next"] = ("these are the closest, best first, and not always a fit. Run a workflow with run_workflow. To build one, use these as nodes: {\"act\": role, \"with\": {...}}, "
+    tries = library.trials(text=query)
+    if tries:
+        reply["failed_tries"] = tries
+    reply["next"] = ("these are the closest, best first, and not always a fit. Run a workflow with run_workflow; inputs_from_request on a card are the request's lengths in metres, check them. To build one, use these as nodes: {\"act\": role, \"with\": {...}}, "
                      f"{{\"read\": role}}, {{\"step\": name}}, {{\"tool\": name}}, {{\"agent\": name}} or {{\"workflow\": name}}. The manual is view_workflow with name {manual_name}")
     return reply
 
@@ -309,7 +336,7 @@ def view(library: Library, name: str, part: str = "") -> Reply:
     guide = row["guide"]
     if len(guide) > longest_guide:
         guide = guide[:longest_guide] + "\n[cut; view part guide for all of it]"
-    reply = {**head, "hash": workflow_hash, "description": spec["description"], "inputs": spec.get("inputs") or {}, "guide": guide, "tests": record}
+    reply = {**head, "hash": workflow_hash, "description": spec["description"], "proven": proven(library, name), "inputs": spec.get("inputs") or {}, "guide": guide, "tests": record}
     if is_agent(spec):
         reply.update({key: spec[key] for key in ("skill", "tools", "answer", "model", "max_turns") if spec.get(key)}, kind=FoundKind.AGENT)
     else:
@@ -374,7 +401,8 @@ def manage(library: Library, action: str, name: str = "", spec: Any = None, guid
             made = library.create(workflow.spec, guide or "", author, reason)
     except (KeyError, ValueError) as problem:
         return fail(say(problem), "nothing was saved")
-    return {"ok": True, **made, **more, "next": "saved. Test it with run_workflow. If the run fails, patch the workflow and say in reason what was wrong"
+    return {"ok": True, **made, **more, "next": "saved as a draft. Test it with run_workflow. If the run fails, patch the workflow and say in reason what was wrong. "
+            "It joins the library only when it passes a task's judge without an error on every seed"
             + (". If one of the similar ones already does this task, delete yours and use that one" if more.get("similar") else "")}
 
 

@@ -27,8 +27,9 @@ from write_workflows_with_model import author as make_author  # noqa: E402
 
 from workflow_server.challenge import Task  # noqa: E402
 from workflow_server.export import assemble  # noqa: E402
-from workflow_server.library import Library  # noqa: E402
+from workflow_server.library import Drafts, Library  # noqa: E402
 from workflow_server.roles import TextEnum  # noqa: E402
+from workflow_server.save_training_data import TrainingLog  # noqa: E402
 
 class Status(TextEnum):
     AUTHORING = "authoring"
@@ -78,11 +79,11 @@ class Factory:
         began = time.time()
         talk = asyncio.run(make_author(self.options).write(text))
         entry = {"attempt": attempt, "name": name, "seconds": round(time.time() - began, 1), "tool_calls": len(talk["calls"]),
-                 "summary": talk["report"][:600]}
+                 "summary": talk["report"][:600], "conversation": talk["conversation"]}
         return {"attempt": attempt, "name": name, "history": [*state["history"], entry]}
 
     def validate(self, state: Campaign) -> Campaign:
-        library = Library(self.options.db)
+        library = Drafts.beside(Library(self.options.db))
         try:
             if not library.latest(state["name"]):
                 return {"problems": [f"no workflow named {state['name']} was saved"]}
@@ -93,15 +94,17 @@ class Factory:
             problems = [str(problem)]
         finally:
             library.close()
+            library.library.close()
         return {"problems": problems}
 
     def evaluate(self, task: Task, name: str, seeds: range) -> list[dict[str, Any]]:
         """Export the candidate and run the organisers' scorer on it, in its own process."""
-        library = Library(self.options.db)
+        library = Drafts.beside(Library(self.options.db))
         try:
             text, report = assemble(task, library, name)
         finally:
             library.close()
+            library.library.close()
         folder = self.out / f"{task}_{name}_{seeds.start}"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{task}.py").write_text(text, encoding="utf-8", newline="\n")
@@ -110,7 +113,7 @@ class Factory:
         (folder / "scorer.txt").write_text(done.stdout + done.stderr, encoding="utf-8")
         scored = folder / "result.json"
         runs = json.loads(scored.read_text(encoding="utf-8"))["tasks"][task].get("runs", []) if scored.exists() else []
-        cases = [{"seed": run.pop("seed"), "passed": run.pop("ok"), "seconds": run.pop("seconds"), "error": run.pop("error") or "",
+        cases = [{"seed": run.pop("seed"), "passed": bool(run.pop("ok")) and not run.get("error"), "seconds": run.pop("seconds"), "error": run.pop("error") or "",
                   "result": json.dumps(run), "export_hash": report.export_hash} for run in runs]
         if len(cases) != len(seeds):
             raise RuntimeError(f"the scorer gave {len(cases)} results for {len(seeds)} seeds: {(done.stdout + done.stderr)[-600:]}")
@@ -149,7 +152,15 @@ class Factory:
         except (RuntimeError, subprocess.TimeoutExpired) as problem:
             return {"status": Status.INFRASTRUCTURE_ERROR, "problems": [str(problem)]}
         history = [*state["history"][:-1], {**state["history"][-1], "development": cases}]
+        self.grade(state["history"][-1].get("conversation", ""), state["task"], state["name"], cases)
         return {"development": cases, "problems": [], "history": history}
+
+    def grade(self, conversation: str, task: Task, name: str, cases: list[dict[str, Any]]) -> None:
+        """Label the saved conversation with its development results only; holdout results never reach training data."""
+        if conversation and self.options.training_data:
+            TrainingLog(self.options.training_data).label(conversation, {
+                "task": str(task), "workflow": name, "seeds": [case["seed"] for case in cases],
+                "passed": sum(case["passed"] for case in cases), "of": len(cases)})
 
     def freeze(self, state: Campaign) -> Campaign:
         return {"frozen": state["development"][0]["export_hash"], "status": Status.DEVELOPMENT_PASSED}
@@ -209,6 +220,7 @@ def main() -> None:
     parser.add_argument("--twin", default="", help="command that starts the twin; the factory starts it anew for every evaluation")
     parser.add_argument("--twin-dir", default="", help="folder to start the twin in")
     parser.add_argument("--out", default="outputs/factory")
+    parser.add_argument("--training-data", default="outputs/training/factory.jsonl", help="JSON lines file for each conversation, labelled with its development results")
     parser.add_argument("--model", default="gemma4:31b")
     parser.add_argument("--url", default="http://127.0.0.1:11434", help="Ollama, or an OpenAI-compatible API ending in /v1")
     parser.add_argument("--key-env", default="", help="environment variable that holds the API key")

@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from . import steps as step_module
+from . import file_steps  # noqa: F401  (registers save_image)
 from .agents import converse
 from .expressions import expressions_in, fill, references
 from .roles import ScopeError, ValueType, check_args, check_value, roles, types

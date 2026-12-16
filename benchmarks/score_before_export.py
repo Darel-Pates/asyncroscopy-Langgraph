@@ -6,7 +6,7 @@ import warnings
 from pathlib import Path
 
 from workflow_server.challenge import TASKS, Task
-from workflow_server.library import Library
+from workflow_server.library import Drafts, Library
 from workflow_server.scope import DirectScope
 
 
@@ -41,7 +41,7 @@ def main():
     sys.path.insert(0, options.challenges)
     from mlm3 import skills as bench
     tasks = options.tasks or bench.TASKS
-    library = Library(options.db)
+    library = Drafts.beside(Library(options.db))  # the drafts that serve kept, over the proven library
     names = {**{task: task for task in tasks}, **dict(pair.split("=", 1) for pair in options.workflow)}
     modules = {task: as_bench_workflow(library, Task(task), names[task]) for task in tasks if library.latest(names[task])}
     bench.load_skills = lambda folder: modules

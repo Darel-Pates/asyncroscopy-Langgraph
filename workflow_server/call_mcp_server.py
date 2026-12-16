@@ -36,8 +36,11 @@ def content(got: CallToolResult) -> Any:
 
 
 def refused(name: str, value: Any) -> Any:
-    if isinstance(value, dict) and value.get("ok") is False:
+    """Raise when a tool's reply says it failed: ok false, or nothing but an error, as pyTEMlib replies without MCP's error flag."""
+    if isinstance(value, dict) and (value.get("ok") is False or set(value) == {"error"}):
         said = value.get("error") or value.get("problems") or value.get("problem") or json.dumps(value, default=str)[:300]
+        if isinstance(said, dict):
+            said = said.get("message") or json.dumps(said, default=str)[:300]
         raise ScopeError(f"{name} said it failed: {'; '.join(map(str, said)) if isinstance(said, list) else said}")
     return value
 

@@ -13,7 +13,8 @@ from .agents import Model
 from .challenge import Task
 from .export import export, score
 from .graph import run
-from .library import Author, Library
+from .library import Author, Drafts, Library
+from .proving import ChallengeJudge, prove, ship
 from .scope import Backend, plain
 from .search import Finder
 from .servers import Connected
@@ -149,24 +150,55 @@ def write_receipt(library: Library, args: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
+def prove_workflow(workbench: Drafts, args: argparse.Namespace) -> int:
+    if not args.challenges:
+        print("prove needs --challenges or MLM3_CHALLENGES: the folder of the MLM3_Challenges repository", file=sys.stderr)
+        return 2
+    name = args.workflow or str(args.task)
+    if args.file:
+        file = Path(args.file)
+        guide = file.with_suffix(".md")
+        spec = json.loads(file.read_text(encoding="utf-8"))
+        name = spec["name"]
+        if workbench.latest(name):
+            workbench.delete(name)  # the file replaces it in these drafts; the library keeps its own until a proof admits the file
+        workbench.create(spec, guide.read_text(encoding="utf-8") if guide.exists() else "", Author.PERSON)
+    outcome = prove(Task(args.task), workbench, name, ChallengeJudge(Path(args.challenges), args.port, tuple(args.seeds)))
+    print(f"{name}: {outcome.verdict.summary()}")
+    for error in outcome.verdict.errors():
+        print(f"  error: {error}")
+    if outcome.verdict.proven and not outcome.refused:
+        print(f"proven; the library now has new versions of: {', '.join(outcome.admitted) or 'nothing, it had them'}")
+    if outcome.refused:
+        print(f"not admitted: {outcome.refused}")
+    if outcome.demoted:
+        print(f"no longer proven, so the library stopped serving: {', '.join(outcome.demoted)}")
+    if args.ship and outcome.verdict.proven and not outcome.refused:
+        print("proof written to proofs.json" if ship(Task(args.task), workbench, name, outcome) else "not shipped: it differs from the workflows in the repository")
+    return 0 if outcome.verdict.proven and not outcome.refused else 1
+
+
 def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="workflow_server", description="Microscope workflows that run without a language model.")
     parser.add_argument("--config", help="YAML file that names the servers, the agent model and the library file")
     parser.add_argument("--db", help="library file; the default is WORKFLOW_SERVER_DB or ~/.workflow_server/workflows.db")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("list", help="list all workflows and agents")
+    commands.add_parser("list", help="list the proven workflows and agents in the library")
     finding = commands.add_parser("find", help="search workflows, agents, roles, steps and the tools of servers that were connected before")
     finding.add_argument("query", nargs="*")
     finding.add_argument("--kind", default="", choices=["", *authoring.FoundKind])
     viewing = commands.add_parser("view", help="show one workflow")
     viewing.add_argument("name")
     viewing.add_argument("--part", default="", help="guide, spec, mermaid, lessons, runs, versions or a node name")
-    running = commands.add_parser("run", help="run one workflow; the exit code is 0 only when it finishes")
+    running = commands.add_parser("run", help="run one workflow, proven or shipped; the exit code is 0 only when it finishes")
     running.add_argument("name")
     running.add_argument("--input", action="append", default=[], metavar="KEY=VALUE", help="one input, with the value in JSON")
     running.add_argument("--json", action="store_true", help="print the whole record")
-    creating = commands.add_parser("create", help="save a workflow from a JSON file, with the guide from a .md file of the same name")
-    creating.add_argument("file")
+    proving = commands.add_parser("prove", help="score a workflow on a task with the organisers' scorer; a clean pass on every seed admits it to the library")
+    proving.add_argument("task", choices=list(Task))
+    proving.add_argument("--workflow", default="", help="a workflow that is proven or shipped; the default is the task's own")
+    proving.add_argument("--file", default="", help="a workflow in a JSON file, with the guide from a .md file of the same name")
+    proving.add_argument("--ship", action="store_true", help="write the proof into proofs.json, for a shipped workflow that passed")
     serving = commands.add_parser("serve", help="start the MCP server for agents", description=server.policy)
     for command in (running, serving):
         command.add_argument("--backend", choices=list(Backend), default="", help="use one server in place of the ones in the config")
@@ -180,9 +212,10 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     receipting.add_argument("task", choices=list(Task))
     receipting.add_argument("dir", help="new folder for the receipt")
     receipting.add_argument("--workflow", default="", help="the workflow to export; the default is the task's own")
-    receipting.add_argument("--challenges", default=os.environ.get("MLM3_CHALLENGES", ""), help="the MLM3_Challenges folder, or MLM3_CHALLENGES")
-    receipting.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3], help="development seeds only; 101-105 are refused")
-    receipting.add_argument("--port", type=port_number, default=7524, help="the port of the TEM twin the scorer uses")
+    for command in (receipting, proving):
+        command.add_argument("--challenges", default=os.environ.get("MLM3_CHALLENGES", ""), help="the MLM3_Challenges folder, or MLM3_CHALLENGES")
+        command.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3], help="development seeds only; 101-105 are refused")
+        command.add_argument("--port", type=port_number, default=7524, help="the port of the TEM twin the scorer uses")
     verifying = commands.add_parser("verify-receipt", help="check a receipt against its own files; the exit code is 0 only when it checks out")
     verifying.add_argument("dir")
     teaching = commands.add_parser("hermes", help="write a Hermes skill folder that teaches Hermes these tools")
@@ -206,17 +239,20 @@ def act(args: argparse.Namespace) -> int:
         return 1 if problems else 0
     settings = chosen(args)
     library = Library(args.db or settings.database or None)
+    workbench = Drafts(library, shipped=True)  # the proven workflows and those in the repository, to run, export and prove
     try:
         if args.command == "run":
-            return run_workflow(library, args, settings)
+            return run_workflow(workbench, args, settings)
+        if args.command == "prove":
+            return prove_workflow(workbench, args)
         if args.command == "export":
-            for report in export(args.dir, [Task(task) for task in args.task or Task], library):
+            for report in export(args.dir, [Task(task) for task in args.task or Task], workbench):
                 print(f"{Path(args.dir) / report.task}.py  workflow {report.workflow} {report.workflow_hash[:12]}  file {report.export_hash[:12]}")
             return 0
         if args.command == "receipt":
-            return write_receipt(library, args)
+            return write_receipt(workbench, args)
         if args.command == "serve":
-            server.serve(library, replace(settings, http_port=args.port or settings.http_port))
+            server.serve(Drafts.beside(library), replace(settings, http_port=args.port or settings.http_port))
             return 0
         if args.command == "list":
             for row in library.all():
@@ -224,14 +260,10 @@ def act(args: argparse.Namespace) -> int:
             return 0
         if args.command == "find":
             reply = authoring.find(library, Finder(library, settings.search), " ".join(args.query), args.kind)
-        elif args.command == "create":
-            file = Path(args.file)
-            guide = file.with_suffix(".md")
-            reply = authoring.manage(library, authoring.Action.CREATE, "", file.read_text(encoding="utf-8"), guide.read_text(encoding="utf-8") if guide.exists() else None,
-                                     author=Author.PERSON)
         else:
             reply = authoring.view(library, args.name, args.part)
     finally:
+        workbench.close()
         library.close()
     show(reply)
     return 0 if reply["ok"] else 1

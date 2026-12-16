@@ -9,7 +9,8 @@ import pytest
 
 from fake_autoscript import FakeMicroscope, install
 from workflow_server.challenge import TASKS, Task, find_particles_inputs, raster_count_inputs
-from workflow_server.export import assemble, check_skill, export, workflow_specs
+from workflow_server.export import assemble, check_skill, clean_rate, export, score, workflow_specs
+from conftest import workbench
 from workflow_server.library import Library
 from workflow_server.scope import DirectScope, plain
 
@@ -59,7 +60,7 @@ def test_the_committed_skill_files_match_the_source() -> None:
 
 
 def test_workflows_with_agents_are_not_exported() -> None:
-    library = Library(":memory:")
+    library = workbench()
     with pytest.raises(ValueError, match="agent"):
         workflow_specs(library.workflow("focus_until_good"))
     library.close()
@@ -114,7 +115,7 @@ def test_a_skill_makes_the_same_calls_as_the_library(task: Task, skills: Path, m
     """The LangGraph run and the exported file, each on its own fake with the same seed, must act alike call for call."""
     install(monkeypatch)
     boundary = TASKS[task]
-    library = Library(":memory:")
+    library = workbench()
     graph_scope = FakeMicroscope(7)
     record = library.workflow(boundary.workflow).run(DirectScope(graph_scope), boundary.inputs(PARAMS.get(task, {})))
     library.close()
@@ -132,3 +133,13 @@ def test_a_skill_makes_the_same_calls_as_the_library(task: Task, skills: Path, m
         assert {key: value for key, value in got.items() if key not in ("outputs", "seconds", "role_calls")} == boundary.result(record["outputs"])
     else:
         assert error == f"{boundary.workflow} {record['status']}: {record['error']}"
+
+
+def test_a_workflow_that_was_never_saved_scores_zero() -> None:
+    got = score(Task.TEM_AUTOFOCUS, Library(":memory:"), "never_saved", "no challenges needed")
+    assert got["clean_success_rate"] == 0.0 and got["problems"][0].startswith("there is no workflow 'never_saved'")
+
+
+def test_a_pass_with_a_skill_error_is_not_clean() -> None:
+    runs = [{"ok": True, "error": None}, {"ok": True, "error": "RuntimeError('check_focus')"}, {"ok": False, "error": None}]
+    assert clean_rate(runs) == pytest.approx(1 / 3) and clean_rate([]) == 0.0

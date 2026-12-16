@@ -4,6 +4,7 @@ import json
 import time
 from typing import Any, TypedDict
 
+import httpx2
 from fastmcp import Client, FastMCP
 
 from .agents import Message, Model
@@ -34,6 +35,7 @@ class Conversation(TypedDict):
     calls: list[ToolCall]
     report: str
     messages: list[Message]
+    conversation: str  # its id in the training data, empty when none is kept
 
 
 def tool_schema(tool: Any) -> dict[str, Any]:
@@ -59,7 +61,7 @@ class Author:
         name, started = self.model.settings.model, time.time()
         messages: list[Message] = [{"role": "system", "content": rules}, {"role": "user", "content": task}]
         calls: list[ToolCall] = []
-        refused, report = 0, ""
+        refused, report, tools = 0, "", []
         async with Client(self.server) as client:
             tools = [tool_schema(tool) for tool in await client.list_tools()]
             for turn in range(1, self.turns + 1):
@@ -72,6 +74,10 @@ class Author:
                         break
                     messages.append({"role": "user", "content": broken})
                     continue
+                except httpx2.HTTPError as problem:
+                    report = f"the model {name} could not be reached: {str(problem) or type(problem).__name__}"
+                    self.show(f"[{turn}] {report}")
+                    break
                 messages.append({"role": "assistant", "content": text, "calls": asked})
                 if text:
                     report = text
@@ -90,4 +96,8 @@ class Author:
                     self.show(f"[{turn}] {call['name']} {json.dumps(args)[:300]}\n    -> {reply[:300]}")
                     calls.append({"turn": turn, "tool": call["name"], "arguments": args, "reply": reply})
                     messages.append({"role": "tool", "tool": call["name"], "id": call["id"], "content": reply[:self.reply_limit]})
-        return {"model": name, "task": task, "seconds": round(time.time() - started, 1), "calls": calls, "report": report, "messages": messages}
+        seconds = round(time.time() - started, 1)
+        keep = getattr(self.model, "keep", None)
+        outcome = {"status": "reported" if report else "no_report", "tool_calls": len(calls), "seconds": seconds}
+        conversation = keep(name, messages, tools, outcome) if keep else ""
+        return {"model": name, "task": task, "seconds": seconds, "calls": calls, "report": report, "messages": messages, "conversation": conversation}

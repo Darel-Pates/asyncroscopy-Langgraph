@@ -49,3 +49,14 @@ def test_a_closed_port_is_not_tried_again_over_sse():
         Link(f"http://127.0.0.1:{port}/mcp", timeout=20)
     one_try = time.monotonic() - started
     assert one_try < 4.0, one_try
+
+
+def test_a_reply_that_holds_only_an_error_is_a_failure():
+    import pytest
+    from workflow_server.call_mcp_server import refused
+    from workflow_server.roles import ScopeError
+    with pytest.raises(ScopeError, match="eds_identify_elements said it failed: ValueError: no peaks"):
+        refused("eds_identify_elements", {"error": {"code": "analysis_failed", "message": "ValueError: no peaks"}})
+    with pytest.raises(ScopeError, match="said it failed: busy"):
+        refused("tool", {"ok": False, "error": "busy"})
+    assert refused("tool", {"error_ev": 3.0, "peaks": []}) == {"error_ev": 3.0, "peaks": []}

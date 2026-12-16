@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from workflow_server.library import Library
+from workflow_server.library import Drafts, Library, Verdict
 from workflow_server.roles import roles
 from workflow_server.scope import Scope
 
@@ -39,11 +39,24 @@ def scope():
     return BenchScope()
 
 
+def workbench(path=":memory:") -> Drafts:
+    """Every shipped workflow as a draft, over an empty library."""
+    return Drafts(Library(path, seed=False), shipped=True)
+
+
+def clean(task="tem_autofocus", passed=3, clean_runs=3) -> Verdict:
+    """A verdict on three seeds: passed of them passed, clean_runs of those without a skill error."""
+    return Verdict(task, "bench", [{"seed": seed, "passed": seed <= passed, "clean": seed <= min(passed, clean_runs), "seconds": 5.0,
+                                    "error": "" if seed <= clean_runs else "it raised"} for seed in (1, 2, 3)], 0.9)
+
+
 @pytest.fixture
 def library(tmp_path):
-    book = Library(tmp_path / "library.db", seed=False)
+    """Drafts over an empty library, as an agent writes workflows."""
+    book = Drafts(Library(tmp_path / "library.db", seed=False), tmp_path / "drafts.db")
     yield book
     book.close()
+    book.library.close()
 
 
 @pytest.fixture

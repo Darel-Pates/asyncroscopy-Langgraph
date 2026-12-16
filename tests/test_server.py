@@ -12,7 +12,7 @@ from conftest import BenchScope
 from fastmcp import Client
 
 from workflow_server import server as serving
-from workflow_server.library import Library
+from workflow_server.library import Drafts, Library
 from workflow_server.settings import from_raw
 
 port = 8296
@@ -73,7 +73,7 @@ def listen(library, open_scope):
 @pytest.fixture(scope="module")
 def line(tmp_path_factory):
     bench = Bench()
-    library = Library(tmp_path_factory.mktemp("server") / "library.db", seed=False)
+    library = Drafts(Library(tmp_path_factory.mktemp("server") / "library.db", seed=False))
     made = listen(library, bench.open)
     bench.server, bench.library = made, library
     yield bench

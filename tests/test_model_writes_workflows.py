@@ -1,6 +1,7 @@
 import json
 
 import anyio
+import httpx2
 from conftest import BenchScope
 
 from workflow_server import server as serving
@@ -44,8 +45,29 @@ def test_the_model_drafts_and_runs_a_workflow_through_the_servers_tools(library)
     assert library.latest("look_once") and model.seen[-1][-1]["role"] == "tool"
 
 
+def test_a_model_that_cannot_be_reached_ends_the_talk_and_keeps_it(library):
+    model = ScriptedModel([("", [call("find_nodes", {"query": "focus"})]), httpx2.ConnectTimeout("timed out")])
+    talk = anyio.run(Author(model, serving.make_server(library, quiet, open_scope=BenchScope)).write, "Anything.")
+    assert [one["tool"] for one in talk["calls"]] == ["find_nodes"] and talk["report"] == "the model scripted could not be reached: timed out"
+
+
 def test_bad_arguments_and_refusals_go_back_to_the_model(library):
     model = ScriptedModel([("", [call("find_nodes", "{not json")]), ScopeError("refused"), ("Done.", [])])
     talk = anyio.run(Author(model, serving.make_server(library, quiet, open_scope=BenchScope)).write, "Anything.")
     assert talk["calls"][0]["reply"] == broken and model.seen[-1][-1] == {"role": "user", "content": broken}
     assert talk["report"] == "Done."
+
+
+def test_the_whole_talk_is_kept_as_training_data_with_its_id(library, tmp_path):
+    from workflow_server.agents import Model
+    from workflow_server.save_training_data import TrainingLog
+
+    class Kept(ScriptedModel):
+        keep = Model.keep
+
+    model = Kept([("", [call("find_nodes", {"query": "focus"})]), ("Nothing to make.", [])])
+    model.log = TrainingLog(tmp_path / "turns.jsonl")
+    talk = anyio.run(Author(model, serving.make_server(library, quiet, open_scope=BenchScope)).write, "Anything.")
+    (line,) = model.log.lines()
+    assert talk["conversation"] == line["conversation"] and line["outcome"]["status"] == "reported"
+    assert [message["role"] for message in line["messages"]][:2] == ["system", "user"] and line["tools"]

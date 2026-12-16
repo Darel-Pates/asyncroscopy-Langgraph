@@ -6,7 +6,8 @@ import pytest
 
 from workflow_server import authoring
 from workflow_server.__main__ import main
-from workflow_server.library import Library
+from conftest import clean
+from workflow_server.library import Drafts, Library
 from workflow_server.roles import roles
 from workflow_server.search import Finder
 from workflow_server.settings import SearchSettings
@@ -153,6 +154,12 @@ def test_listing_puts_what_can_run_first_and_names_the_servers(library, sweep):
     assert "no kind" in authoring.find(library, None, "x", "skill")["problems"][0]
 
 
+def test_a_card_says_who_wrote_the_workflow(library, sweep):
+    authoring.manage(library, "create", "", sweep)
+    card = authoring.find(library, by_words(library), "contrast_sweep")["workflows"][0]
+    assert card["status"] == "agent" and card["note"].startswith("written by agent")
+
+
 def test_blocks_are_short_until_asked(library):
     names = authoring.find(library, None)
     assert set(names["roles"]) == set(roles) and len(json.dumps(names)) < 8000
@@ -195,8 +202,21 @@ def test_the_command_line(tmp_path, sweep, scope, monkeypatch, capsys):
         code = main(["--db", database, *args])
         return code, capsys.readouterr()
 
-    assert call("create", str(file))[0] == 0
-    assert call("create", str(file))[0] == 1
+    verdicts = iter([clean(), clean(passed=3, clean_runs=2)])
+    monkeypatch.setattr("workflow_server.__main__.ChallengeJudge", lambda *given: lambda task, book, name: next(verdicts))
+    assert "contrast_sweep" not in call("list")[1].out
+    assert call("prove", "tem_autofocus", "--file", str(file), "--challenges", "here")[0] == 0
+    assert "contrast_sweep" in call("list")[1].out
+    code, text = call("prove", "tem_autofocus", "--workflow", "contrast_sweep", "--challenges", "here")
+    assert code == 1 and "stopped serving: contrast_sweep" in text.out and "it raised" in text.out
+    assert "contrast_sweep" not in call("list")[1].out
+    book = Library(database, seed=False)
+    assert book.trials("tem_autofocus")[0]["errors"] == ["it raised"]
+    drafts = Drafts(book)
+    drafts.create(json.loads(file.read_text()), "A guide")
+    book.admit(drafts, "contrast_sweep", clean())
+    drafts.close()
+    book.close()
     assert "contrast_sweep" in call("list")[1].out
     assert json.loads(call("view", "contrast_sweep")[1].out)["guide"] == "A guide"
     assert "contrast" in call("find", "contrast")[1].out

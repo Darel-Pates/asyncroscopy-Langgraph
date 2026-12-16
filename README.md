@@ -12,6 +12,8 @@ A workflow is a graph of steps. It is stored as JSON in a SQLite database and ru
 
 A workflow without agents runs the same steps every time, without a language model.
 
+The library holds only workflows that have been proven: each passed a task's judge on every seed without an error. Agents write drafts, which use the proven workflows as parts, and a draft joins the library only when it proves itself. See [The library holds only proven workflows](#the-library-holds-only-proven-workflows).
+
 ## Install
 
 ```
@@ -70,14 +72,13 @@ Angstrom also calls `set_connected_servers` with the servers that are connected 
 ## Use it from Python or the command line
 
 ```python
-from workflow_server import Connected, Library, Model, read_settings
+from workflow_server import Connected, Library, read_settings
 
 settings = read_settings("configs/autoscript.yaml")
 library = Library()
 scope = Connected(settings, library)
 record = library.workflow("tem_autofocus").run(scope)
 print(record["status"], record["outputs"], record["error"])
-record = library.workflow("focus_until_good").run(scope, model=Model(settings.agent))
 scope.close()
 ```
 
@@ -87,7 +88,24 @@ workflow_server --config configs/autoscript.yaml run tem_autofocus
 workflow_server --config configs/autoscript.yaml serve
 ```
 
-The database is `~/.workflow_server/workflows.db`, or `WORKFLOW_SERVER_DB`. It keeps every version of every workflow, every run, and the fixes that worked.
+The database is `~/.workflow_server/workflows.db`, or `WORKFLOW_SERVER_DB`. It keeps every proven version of every workflow, every run, the fixes that worked and the tries that failed. `run`, `export`, `receipt` and `prove` also see the workflows in `workflow_server/workflows/` that are not proven yet. `serve` keeps the agents' drafts in `workflows.drafts.db`, next to the library.
+
+## The library holds only proven workflows
+
+A workflow is proven for a task when a judge runs it as the task's skill on at least 3 seeds, and every seed passes without a skill error. The scorer of challenge 3.13 passes a seed by the microscope's end state alone, so a skill that raised an error can still pass there. It cannot pass here.
+
+```
+workflow_server prove tem_autofocus --challenges ../MLM3_Challenges --port 7524
+workflow_server prove tem_autofocus --file my_autofocus.json --challenges ../MLM3_Challenges
+```
+
+- A clean pass admits the workflow and every workflow it uses, with the proof. The proof names the judge's bench, such as `edmore-twin`.
+- Any other result is kept as a failed try: what the workflow's nodes were and the errors the judge saw. `find_nodes` shows the failed tries that match the search, and the notebooks give them to the model, so the next try does not repeat them. A failed try is a note, not a workflow.
+- A proven workflow that fails when it is proved again loses its proof, and the library stops serving it.
+- A proven workflow that other proven workflows use keeps its version, because their proofs were for that version. A change to it must take a new name.
+- A new library admits each shipped workflow whose proof in `workflow_server/proofs.json` still matches it. `prove --ship` writes that proof, for a shipped workflow that passed unchanged. A shipped workflow whose JSON changed must be proved again.
+
+In Python, `Drafts(library)` is the place to write; `library.admit`, `library.demote` and `workflow_server.proving.prove` do the rest. The judge in `workflow_server/proving.py` is the organisers' scorer on the EDMORE twin. A judge for another twin or microscope, such as an asyncroscopy twin, needs only the same call: it takes the task, the drafts and the workflow's name, and returns a `Verdict` with one run per seed.
 
 ## Give an agent node a skill
 
@@ -145,7 +163,7 @@ The folder has `scorer_output.json`, `skill.py`, `provenance.json`, `README.md` 
 
 ## Notebooks
 
-`notebooks/` goes end to end for the challenge tasks, one notebook per task: `01_tem_autofocus`, `02_eucentric_height`, `03_center_c2_aperture`, `04_find_particles` and `05_raster_count`. In each, a model (Ollama, as in the Angstrom setup, or any OpenAI-compatible API with a key) gets the task in plain words and only the workflow server's tools, writes and runs the workflow, and the organisers' scorer scores the exported skill file on the EDMORE twin. The task's own shipped workflow is taken out of the notebook's library first, so the model has to build it. Each notebook saves a record to `outputs/notebooks/`.
+`notebooks/` goes end to end for the challenge tasks, one notebook per task: `01_tem_autofocus`, `02_eucentric_height`, `03_center_c2_aperture`, `04_find_particles` and `05_raster_count`. In each, a model (Ollama, as in the Angstrom setup, or any OpenAI-compatible API with a key) gets the task in plain words and only the workflow server's tools, writes and runs the workflow, and the organisers' scorer scores the exported skill file on the EDMORE twin. The notebooks share one library, `outputs/library.db`, that lasts between runs. If it has a workflow proven for the task, the notebook proves it again and uses it. If not, the model writes one, with the failed tries of earlier runs in its request, for up to 3 tries; a clean pass on every seed admits it. Set `FROM_SCRATCH = True`, or the environment variable `WORKFLOW_SERVER_FROM_SCRATCH=1`, to hide the proven workflows for the task, so the model must build its own. Each notebook saves a record to `outputs/notebooks/`.
 
 Choose the model in the first code cell. Set `TWIN_AUTOSCRIPT` (default `127.0.0.1:7524`) and `MLM3_CHALLENGES` (default `../../MLM3_Challenges`) before you start Jupyter, or edit the same cell.
 

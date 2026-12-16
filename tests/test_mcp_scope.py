@@ -479,3 +479,46 @@ def test_two_runs_take_turns_on_one_microscope():
     finally:
         first.close()
         second.close()
+
+
+def test_a_get_parameters_that_fails_in_this_mode_leaves_the_other_roles(reach):
+    server = asyncroscopy(space=False)
+
+    @server.tool(name="Twin_get_parameters")
+    def get_parameters() -> dict:
+        raise ValueError("ScanFieldOfView is only available in STEM mode.")
+
+    scope = reach(server)
+    assert {"optics.focus", "stage.move"} <= scope.available()
+
+
+def test_intensity_and_magnification_are_set_and_read_back_through_get_parameters(reach):
+    server = asyncroscopy(space=False)
+    optics = {"optical_mode": "Tem", "intensity": 0.3, "magnification": 20000.0}
+
+    @server.tool(name="Twin_set_intensity")
+    def set_intensity(intensity: float) -> None:
+        optics["intensity"] = intensity
+
+    @server.tool(name="Twin_set_magnification")
+    def set_magnification(magnification: float) -> None:
+        optics["magnification"] = 46000.0  # the nearest step
+
+    @server.tool(name="Twin_get_parameters")
+    def get_parameters() -> dict:
+        return {key: value for key, value in optics.items() if optics["optical_mode"] == "Tem" or key == "optical_mode"}
+
+    @server.tool(name="Twin_acquire_diffraction_image")
+    def acquire_diffraction_image(camera_length: float) -> str:
+        return "diffraction_1.h5"
+
+    scope = reach(server)
+    scope.act("optics.intensity", intensity=0.6)
+    scope.act("optics.magnification", magnification=45000)
+    assert scope.read("optics.intensity") == {"intensity": 0.6}
+    assert scope.read("optics.magnification") == {"magnification": 46000.0}
+    assert "acquire.diffraction" not in scope.available()
+    assert "size and exposure" in scope.missing["acquire.diffraction"]
+    optics["optical_mode"] = "Stem"
+    with pytest.raises(ScopeError, match="does not report intensity"):
+        scope.read("optics.intensity")

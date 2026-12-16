@@ -5,7 +5,7 @@ import pytest
 
 from workflow_server.expressions import evaluate
 from workflow_server.graph import Workflow, run
-from workflow_server.library import Library
+from workflow_server.library import Drafts, Library
 from workflow_server.roles import ScopeError
 from workflow_server.steps import steps
 
@@ -75,6 +75,18 @@ def test_a_stop_ends_the_run_and_still_restores(scope, sweep):
     assert [entry["visit"] for entry in record["trace"] if entry["node"] == "shot"] == [1, 2]
 
 
+def test_a_stopped_run_stays_stopped_when_a_setting_cannot_be_put_back(scope, sweep):
+    sweep["restore"] = ["optics.focus"]
+
+    def watch(entry):
+        if entry["node"] == "shot":
+            scope.stop_flag.set()
+            scope.fail_on = "optics.focus"
+
+    record = Workflow(sweep).run(scope, on_event=watch)
+    assert record["status"] == "stopped" and "could not put back optics.focus" in record["error"]
+
+
 def test_a_loop_stops_at_its_limit(scope, sweep):
     sweep["edges"][5]["max_visits"] = 3
     record = Workflow(sweep).run(scope)
@@ -114,13 +126,14 @@ def test_workflows_can_use_workflows(scope, sweep, library):
 
 
 def test_the_library_keeps_every_version_and_run(scope, sweep, tmp_path):
-    book = Library(tmp_path / "kept.db", seed=False)
+    book = Drafts(Library(tmp_path / "kept.db", seed=False), tmp_path / "drafts.db")
     first = book.create(sweep, "## When to use\nAlways", "gemma", "please focus")
     second = book.patch("contrast_sweep", {"inputs": {"count": {"type": "integer", "default": 7}}})
     assert (first["version"], second["version"]) == (1, 2) and first["hash"] != second["hash"]
     book.save_run(book.workflow("contrast_sweep").run(scope))
     book.close()
-    book = Library(tmp_path / "kept.db", seed=False)
+    book.library.close()
+    book = Drafts(Library(tmp_path / "kept.db", seed=False), tmp_path / "drafts.db")
     assert book.record("contrast_sweep")["finished"] == 1
     assert book.workflow("contrast_sweep", 1).inputs["count"]["default"] == 9
     assert book.run_record(book.runs()[0]["run_id"])["trace"]

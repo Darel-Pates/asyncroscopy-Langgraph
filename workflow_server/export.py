@@ -22,12 +22,13 @@ import re
 import symtable
 import sys
 import tempfile
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from .challenge import TASKS, Task
 from .graph import Agent, Entry
-from .library import Library
+from .library import Drafts, Library
 
 PACKAGE = Path(__file__).parent
 MODULES = ("roles", "expressions", "steps", "scope", "walk_workflow")
@@ -143,13 +144,14 @@ def assemble(task: Task, library: Library | None = None, workflow_name: str = ""
     """The text of the skill file for task, and a report of what went into it. workflow_name replaces the task's own workflow."""
     task = Task(task)
     boundary = replace(TASKS[task], workflow=workflow_name) if workflow_name else TASKS[task]
-    book = library or Library(":memory:")
+    book = library or Drafts(Library(":memory:", seed=False), shipped=True)
     try:
         workflow = book.workflow(boundary.workflow).check()
         specs, workflow_hash = workflow_specs(workflow), workflow.hash()
     finally:
         if library is None:
             book.close()
+            book.library.close()
     parts = [flatten(name) for name in MODULES]
     functions = list(dict.fromkeys([*boundary.helpers, boundary.inputs, boundary.result]))
     edges = "\n\n\n".join(inspect.getsource(function).rstrip() for function in functions)
@@ -244,20 +246,26 @@ def export(folder: str | Path = "skills", tasks: list[Task] | None = None, libra
     return reports
 
 
-def score(task: Task, library: Library, name: str, challenges: str | Path, port: int = 7524, seeds: range = range(1, 4)) -> dict:
+def score(task: Task, library: Library, name: str, challenges: str | Path, port: int = 7524, seeds: Sequence[int] = range(1, 4)) -> dict:
     """Export workflow name as the task's skill file and score that file with the organisers' scorer, on the twin at port.
 
-    challenges is the folder of the MLM3_Challenges repository. Keep to the development seeds; 101-105 are the holdout."""
+    challenges is the folder of the MLM3_Challenges repository. Keep to the development seeds; 101-105 are the holdout.
+    The scorer passes a seed by the microscope's end state alone. clean_success_rate also needs the skill to finish without an error."""
     if any(seed >= 101 for seed in seeds):
         raise ValueError("seeds 101-105 are the holdout; score candidates on the development seeds")
     try:
         text, report = assemble(task, library, name)
-    except ValueError as problem:
-        return {"score": 0.0, "success_rate": 0.0, "problems": [str(problem)]}
+    except (KeyError, ValueError) as problem:
+        return {"score": 0.0, "success_rate": 0.0, "clean_success_rate": 0.0, "problems": [str(problem.args[0]) if problem.args else repr(problem)]}
     folder = Path(tempfile.mkdtemp(prefix="skill_"))
     (folder / f"{task}.py").write_text(text, encoding="utf-8", newline="\n")
     if str(challenges) not in sys.path:
         sys.path.insert(0, str(challenges))
     from mlm3 import skills
     got = skills.evaluate(str(folder), seeds, [str(task)], port)["tasks"][str(task)]
-    return {**got, "export_hash": report.export_hash, "file": str(folder / f"{task}.py")}
+    return {**got, "clean_success_rate": clean_rate(got.get("runs") or []), "export_hash": report.export_hash, "file": str(folder / f"{task}.py")}
+
+
+def clean_rate(runs: list[dict]) -> float:
+    """The share of runs that passed and in which the skill raised no error."""
+    return sum(bool(run.get("ok")) and not run.get("error") for run in runs) / len(runs) if runs else 0.0

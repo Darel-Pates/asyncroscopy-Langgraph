@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import anyio
 import numpy as np
 import pytest
-from conftest import BenchScope
+from conftest import BenchScope, workbench
 from fastmcp import Client, FastMCP
 from mcp.types import ImageContent
 from skimage.io import imsave
@@ -162,6 +162,14 @@ def test_a_workflow_with_a_lost_server_does_not_start(library, joined, scope):
         library.workflow("sums").run(scope)
     card = authoring.find(library, None, "sums maths.add", here={"roles": set(), "tools": set(), "model": False})
     assert card["workflows"][0]["can_run"] is False and card["tools"][0]["can_run"] is False
+
+
+def test_a_server_that_failed_is_not_in_use(library):
+    connected = Connected(from_raw({"servers": {"gone": {"url": "http://127.0.0.1:9/mcp"}}}), library)
+    try:
+        assert [(one["state"], one["in_use"]) for one in connected.status()] == [("failed", False)]
+    finally:
+        connected.close()
 
 
 def test_a_whole_workflow_is_a_node(library, sweep, scope):
@@ -529,7 +537,7 @@ def test_an_agent_node_takes_on_a_skill(library, scope):
 
 
 def test_the_shipped_coordinator_checks_a_defocus(tmp_path):
-    shipped = Library(tmp_path / "shipped.db")
+    shipped = workbench(tmp_path / "shipped.db")
     for name in ("coordinator", "check_defocus"):
         assert shipped.workflow(name).problems() == []
     node = chain("checked", {"check": {"agent": "coordinator", "skill": "check_defocus", "with": {"defocus_m": 1e-7}}}, {"ok": "{check.accepted}"})
@@ -537,3 +545,20 @@ def test_the_shipped_coordinator_checks_a_defocus(tmp_path):
     assert made.problems() == [] and made.ports(node["nodes"]["check"])[1]["accepted"]["type"] == "boolean"
     assert made.agents() == ["coordinator"] and "measure_defocus" in made.children()["coordinator+check_defocus"].tools
     shipped.close()
+
+
+def test_save_image_writes_a_npy_file_that_loads_back_as_the_same_image(tmp_path):
+    from workflow_server.file_steps import save_image
+    picture = np.arange(64.0).reshape(8, 8)
+    file = save_image(picture, folder=tmp_path)["file"]
+    assert file.endswith(".npy") and np.array_equal(np.load(file, allow_pickle=False), picture)
+    with pytest.raises(ValueError, match="one grey image"):
+        save_image(np.zeros(5), folder=tmp_path)
+
+
+def test_save_spectrum_writes_energy_and_counts_columns(tmp_path):
+    from workflow_server.file_steps import save_spectrum
+    file = save_spectrum(np.array([5.0, 7.0, 9.0, 4.0]), channel_ev=10.0, offset_ev=-20.0, folder=tmp_path)["file"]
+    assert np.array_equal(np.loadtxt(file, delimiter=","), [[-20, 5], [-10, 7], [0, 9], [10, 4]])
+    with pytest.raises(ValueError, match="one spectrum"):
+        save_spectrum(np.zeros((3, 3)), channel_ev=10.0, offset_ev=0.0, folder=tmp_path)

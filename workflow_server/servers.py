@@ -270,4 +270,4 @@ class Connected(Scope):
     def status(self) -> list[dict[str, Any]]:
 
         return [{"name": server.settings.name, "address": server.address, "origin": server.origin, "state": server.state, "problem": server.problem,
-                 "tools": 0 if self.other_microscope(server) else len(server.tools), "in_use": not self.other_microscope(server), "roles": sorted(server.scope.available()) if server.scope else []} for server in list(self.servers.values())]
+                 "tools": 0 if self.other_microscope(server) else len(server.tools), "in_use": server.state == ServerState.CONNECTED and not self.other_microscope(server), "roles": sorted(server.scope.available()) if server.scope else []} for server in list(self.servers.values())]

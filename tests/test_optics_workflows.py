@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from scipy import ndimage
 
+from conftest import workbench
 from workflow_server.library import Library
 from workflow_server.scope import Scope
 from workflow_server.steps import steps
@@ -58,7 +59,7 @@ class OpticsScope(Scope):
 
 @pytest.fixture
 def shelf():
-    book = Library(":memory:")
+    book = workbench()
     yield book
     book.close()
 

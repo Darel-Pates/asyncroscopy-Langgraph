@@ -281,7 +281,8 @@ def run_record(runner: Runner, one: Any, inputs: Names, tools: set[str] | None =
         except Exception as problem:
             runner.unrestored.append(f"finish: {problem}")
     if runner.unrestored:
-        record["status"] = RunStatus.FAILED
+        if record["status"] != RunStatus.STOPPED:
+            record["status"] = RunStatus.FAILED
         record["error"] = "; ".join([*([record["error"]] if record["error"] else []), "could not put back " + ", ".join(runner.unrestored)])
     record["seconds"] = round(time.perf_counter() - begin, 2)
     record["role_calls"] = len(scope.calls) - calls_before

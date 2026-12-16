@@ -25,7 +25,8 @@ units = {"m": ("length", 1.0), "mm": ("length", 1e-3), "um": ("length", 1e-6), "
 microscope_tools = {
     "acquire_camera_image": "acquire.image", "acquire_scanned_image": "acquire.image", "acquire_spectrum": "acquire.spectrum",
     "set_defocus": "optics.focus", "set_fov": "optics.fov", "set_beam_tilt": "setting.set", "set_image_shift": "setting.set",
-    "move_stage": "stage.move", "place_beam": "beam.place", "blank_beam": "beam.blank", "unblank_beam": "beam.unblank"}
+    "move_stage": "stage.move", "place_beam": "beam.place", "blank_beam": "beam.blank", "unblank_beam": "beam.unblank",
+    "set_intensity": "setting.set", "set_magnification": "setting.set", "acquire_diffraction_image": "acquire.image"}
 reading_tools = {
     "get_defocus": "setting.read", "get_fov": "setting.read", "get_beam_tilt": "setting.read", "get_image_shift": "setting.read",
     "get_stage": "stage.read", "get_parameters": "setting.read"}
@@ -198,11 +199,14 @@ class McpScope(Scope):
         return {name: values[i] if i < len(values) else None for i, name in enumerate(names)}
 
     def _map_asyncroscopy(self) -> None:
-        state = self.call(self.commands["get_parameters"]) if "get_parameters" in self.commands else {}
+        state = self._parameters()
         for role, what, names in (("optics.focus", "defocus", ["defocus_m"]), ("optics.fov", "fov", ["fov_m"]),
                                   ("optics.beam_tilt", "beam_tilt", ["x_rad", "y_rad"]), ("optics.image_shift", "image_shift", ["x_m", "y_m"])):
             self._offer(role, [f"set_{what}"], lambda what=what, names=names, **a: self._send(f"set_{what}", [a[name] for name in names]),
                         [f"get_{what}"], lambda what=what, names=names: self._receive(f"get_{what}", names))
+        for role, name in (("optics.intensity", "intensity"), ("optics.magnification", "magnification")):
+            self._offer(role, [f"set_{name}"], lambda name=name, **a: self._set(name, a[name]),
+                        ["get_parameters"], lambda name=name: {name: self._reported(name)})
         self._offer("stage.move", ["move_stage", "get_stage"], self._move, ["get_stage"], self._stage)
         self._offer("beam.place", ["place_beam"], self._place, ["get_parameters"],
                     (lambda: dict(zip(("x", "y"), self.call(self.commands["get_parameters"])["beam_position"]))) if "beam_position" in state else None)
@@ -216,6 +220,8 @@ class McpScope(Scope):
                 if "not implement" in str(problem):
                     del self.acts[role], self.reads[role]
                     self.missing[role] = str(problem)
+        self.missing["acquire.diffraction"] = ("the server has no tool that sets the camera's size and exposure" if "acquire_diffraction_image" in self.commands
+                                               else "the server has no acquire_diffraction_image")
         if not self.tiled:
             for role in ("acquire.scan", "acquire.spectrum", "acquire.image"):
                 self.missing[role] = "the server gives a preview picture and no address to read the counts from"
@@ -225,6 +231,25 @@ class McpScope(Scope):
         self._offer("acquire.spectrum", ["acquire_spectrum", "set_eds_exposure_time", "get_eds_exposure_time"], self._spectrum)
         self.missing["acquire.image"] = ("the server has no tool that sets the camera's size and exposure" if "acquire_camera_image" in self.commands
                                          else "the server has no acquire_camera_image")
+
+    def _parameters(self) -> Values:
+        """The server's get_parameters, or nothing when it has none or cannot answer in the microscope's present mode."""
+        if "get_parameters" not in self.commands:
+            return {}
+        try:
+            return self.call(self.commands["get_parameters"])
+        except ScopeError:
+            return {}
+
+    def _set(self, name: str, value: float) -> Values:
+        self.call(self.commands[f"set_{name}"], {self._argument(f"set_{name}"): value}, acts=True)
+        return {}
+
+    def _reported(self, name: str) -> float:
+        value = self._parameters().get(name)
+        if value is None:
+            raise ScopeError(f"get_parameters does not report {name} in the microscope's present mode")
+        return float(value)
 
     def _stage(self) -> Values:
         return self._receive("get_stage", ["x_m", "y_m", "z_m", "a_rad", "b_rad"])
